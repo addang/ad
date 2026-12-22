@@ -21,6 +21,7 @@
     <button class="dial" id="ratio" type="button"><span class="cap" id="ratioV">3:4</span><span class="eng">Tỉ lệ</span></button>
     <button class="dial" id="timer" type="button"><span class="cap" id="timerV">0s</span><span class="eng">Hẹn giờ</span></button>
     <div class="brand" aria-hidden="true"><i class="lens"></i></div>
+    <button class="dial" id="flipTop" type="button"><span class="cap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4l2 2M20 13a8 8 0 0 1-14 4l-2-2M20 4v5h-5M4 20v-5h5"/></svg></span><span class="eng">Đổi camera</span></button>
     <button class="dial" id="lens" type="button" aria-expanded="false" aria-controls="lensPanel"><span class="cap" id="lensV"></span><span class="eng">Kính lọc</span></button>
     <button class="dial" id="date" type="button" aria-pressed="false"><span class="cap date" id="dateCap"></span><span class="eng">Ngày</span></button>
   </header>
@@ -34,6 +35,7 @@
       <div class="place" id="place" hidden></div>
       <div class="flash" id="flash"></div>
     </div>
+    <div class="dock" id="dock" role="group" aria-label="Chọn filter"></div>
     <div class="notice" id="notice" hidden>
       <p id="noticeText"></p>
       <button type="button" class="pill" id="noticeBtn">Mở camera</button>

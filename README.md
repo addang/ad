@@ -35,3 +35,6 @@ iPhone thì bấm "Lưu ảnh"; trình duyệt không cho web app tự ghi vào 
 Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`. Camera chỉ hoạt động trên HTTPS hoặc localhost.
 
 Giấy phép của preset và font nằm trong `licenses/`.
+
+Tỉ lệ 9:16 cho khung ngắm tràn màn hình; filter và các nhóm nằm trong dock dọc bên phải (`js/dock.js`),
+lướt ngón tay để xem thử, chạm vào icon nhóm để đổi nhóm.

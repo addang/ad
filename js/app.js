@@ -5,7 +5,8 @@ import { LENSES } from './lenses.js';
 import * as store from './store.js';
 import { latestSession, renderGallery } from './gallery.js';
 import { createCull } from './cull.js';
-import { cameraIcon } from './cameras.js';
+import { cameraIcon, monoCameraIcon } from './cameras.js';
+import { createDock } from './dock.js';
 import { askInstall } from './install.js';
 
 const $ = id => document.getElementById(id);
@@ -137,8 +138,26 @@ function camera() {
 }
 
 // ---------- Khung ngắm ----------
+// Tỉ lệ 9:16: khung ngắm tràn màn hình, hai thanh trên dưới trong suốt, filter nằm trong dock bên phải.
+const cramped = matchMedia('(orientation: landscape) and (max-height: 560px)');
+const isFull = () => state.ratio === '9:16' && !reviewing() && !cramped.matches;
+
+function layoutFull() {
+  const box = $('finder').getBoundingClientRect(), view = $('view'), r = RATIOS['9:16'];
+  const bar = document.querySelector('.plate').getBoundingClientRect().bottom - box.top;
+  // Màn hình ngắn thì hai đầu ảnh lấn ra ngoài tối đa 8%, ngắn hơn nữa mới thu nhỏ.
+  const w = Math.max(1, Math.min(box.width, box.height * 1.08 * r)), h = w / r, spare = box.height - h;
+  view.style.width = `${w}px`;
+  view.style.height = `${h}px`;
+  view.style.top = `${spare > 0 ? Math.min(bar, spare) : spare / 2}px`;
+  $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
+  dock.layout(bar + 8, document.querySelector('.body').getBoundingClientRect().top - box.top - 4);
+}
+
 function layoutView() {
+  if (app.classList.contains('full')) { layoutFull(); return; }
   const box = $('finder').getBoundingClientRect(), view = $('view');
+  view.style.top = '';
   const c = $('review'), r = reviewing() ? c.width / c.height : RATIOS[state.ratio];
   const gap = reviewing() ? 16 : 0;
   const w = Math.max(1, Math.min(box.width - gap, (box.height - gap) * r));
@@ -372,6 +391,7 @@ function setMode(mode) {
   $('live').hidden = mode === 'review';
   $('review').hidden = mode !== 'review';
   $('gallery').hidden = mode !== 'gallery';
+  if (mode !== 'review') $('place').hidden = true;
 }
 
 function openReview(next, settings) {
@@ -602,10 +622,11 @@ function buildStrip() {
 function lockControls() {
   $('ratio').disabled = busy;
   $('timer').disabled = busy || reviewing();
-  $('open').disabled = $('flip').disabled = busy;
+  $('open').disabled = $('flip').disabled = $('flipTop').disabled = busy;
 }
 
 function refresh() {
+  app.classList.toggle('full', isFull());
   const lens = LENSES.find(l => l.id === state.lens), level = state[`lens-${lens.id}`];
   $('ratioV').textContent = state.ratio;
   $('timerV').textContent = `${state.timer}s`;
@@ -632,6 +653,7 @@ function refresh() {
     $(k).value = state[k];
     $(k).nextElementSibling.textContent = state[k];
   }
+  refreshDock();
   lockControls();
   persist();
   if (reviewing()) { drawReview(); prepareExport(); } else if (app.dataset.mode === 'live') layoutView();
@@ -646,6 +668,26 @@ function slideIn(elements, direction) {
   }
 }
 
+// Dock: filter của nhóm đang chọn ở trên, các nhóm ở dưới. Lướt tới đâu xem thử filter tới đó.
+const dock = createDock($('dock'), {
+  slide: it => { if (!it.group) { state.filter = it.id; refresh(); } },
+  pick: it => {
+    if (it.group) selectTab(it.id === 'adjust' && panel === 'adjust' ? state.tab : it.id);
+  },
+});
+let dockTab = null;
+function refreshDock() {
+  if (!app.classList.contains('full')) return;
+  if (dockTab !== state.tab) {
+    dockTab = state.tab;
+    dock.set([
+      ...[{ id: '', name: 'Gốc' }, ...CATEGORIES.find(c => c.id === state.tab).filters].map(f => ({ id: f.id, name: f.name, icon: monoCameraIcon(f.id) })),
+      ...[...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }].map((c, i) => ({ id: c.id, name: c.name, icon: svg(ICONS[c.id]), group: true, divider: !i })),
+    ]);
+  }
+  dock.select(it => (it.group ? it.id === (panel === 'adjust' ? panel : state.tab) : it.id === state.filter));
+}
+
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
 
 const PANELS = { strip: 'strip', adjust: 'sliders', lens: 'lensPanel' };
@@ -656,9 +698,7 @@ function openPanel(name, direction) {
   slideIn([$(PANELS[name])], direction);
 }
 
-$('tabs').addEventListener('click', e => {
-  const id = e.target.closest('button')?.dataset.id;
-  if (!id) return;
+function selectTab(id) {
   if (id === 'adjust') { openPanel('adjust', 1); return; }
   const order = CATEGORIES.map(c => c.id), direction = Math.sign(order.indexOf(id) - order.indexOf(state.tab));
   const wasStrip = panel === 'strip';
@@ -667,7 +707,13 @@ $('tabs').addEventListener('click', e => {
   if (!direction) return;
   refresh();
   slideIn([...$('strip').children].slice(1), direction);
+}
+$('tabs').addEventListener('click', e => {
+  const id = e.target.closest('button')?.dataset.id;
+  if (id) selectTab(id);
 });
+$('flipTop').addEventListener('click', () => $('flip').click());
+cramped.addEventListener('change', refresh);
 $('lens').addEventListener('click', () => (panel === 'lens' ? openPanel('strip', -1) : openPanel('lens', 1)));
 $('glass').innerHTML = LENSES.map(l => `<button type="button" data-id="${l.id}"><b>${l.code}</b>${l.level ? `<span>${l.name}</span>` : ''}</button>`).join('');
 $('glass').addEventListener('click', e => {

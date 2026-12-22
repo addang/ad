@@ -26,7 +26,8 @@ nên CPL không xoá được phản chiếu thật và ND không cứu được
 ## Chụp và thư viện
 
 Bấm nút chụp là chụp ngay, giữ nút để chụp liên tục. Ảnh tự lưu vào thư viện trong app (IndexedDB) kèm bản gốc chưa filter,
-nên đổi filter sau vẫn được. Các ảnh chụp cách nhau dưới 2 phút thuộc cùng một lượt chụp. Muốn đưa ảnh vào app Ảnh của
+nên đổi filter sau vẫn được. Các ảnh chụp cách nhau dưới 2 phút thuộc cùng một lượt chụp. Bật công tắc "Xóa ảnh" trong
+thư viện để soi lượt chụp gần nhất, đánh dấu các tấm hỏng rồi bấm Chốt. Muốn đưa ảnh vào app Ảnh của
 iPhone thì bấm "Lưu ảnh"; trình duyệt không cho web app tự ghi vào đó. Xóa app khỏi màn hình chính là mất thư viện này.
 
 ## Chạy thử

@@ -4,6 +4,7 @@ import { compose, dateText, RATIOS, STAMP_SCALE } from './compose.js';
 import { LENSES } from './lenses.js';
 import * as store from './store.js';
 import { latestSession, renderGallery } from './gallery.js';
+import { createCull } from './cull.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -99,7 +100,7 @@ async function startCamera() {
   stopCamera();
   const id = cameraRequest;
   if (!navigator.mediaDevices?.getUserMedia) {
-    notice('Trình duyệt này không mở được camera. Hãy mở bằng Safari, hoặc vào Thư viện để thêm ảnh có sẵn.');
+    notice('Trình duyệt này không mở được camera. Hãy mở bằng Safari.');
     return;
   }
   try {
@@ -319,33 +320,18 @@ async function press() {
 }
 const release = () => clearTimeout(holdTimer);
 
-// ---------- Ảnh có sẵn ----------
-const MAX_IMPORT = 4096;
+// ---------- Đọc lại ảnh đã lưu ----------
 async function loadFile(file) {
   const img = new Image(), url = URL.createObjectURL(file);
   try {
     img.src = url;
     await img.decode();
-    const k = Math.min(1, MAX_IMPORT / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return { src: c, w: c.width, h: c.height, mirror: false, date: new Date(file.lastModified || Date.now()) };
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return { src: c, w: c.width, h: c.height };
   } finally {
     URL.revokeObjectURL(url);
-  }
-}
-
-async function importFile(file) {
-  toast('Đang mở ảnh…');
-  try {
-    const loaded = await loadFile(file);
-    const settings = pick(state);
-    if (loaded.w > loaded.h && RATIOS[settings.ratio] < 1) settings.ratio = '4:3';
-    openReview(loaded, settings);
-  } catch (e) {
-    console.error(e);
-    toast('Không mở được ảnh này');
   }
 }
 
@@ -411,17 +397,15 @@ function openReview(next, settings) {
   Object.assign(state, settings);
   shot = next;
   setMode('review');
-  const p = next.photo, list = p ? siblings(p) : [];
-  $('drop').hidden = $('keep').hidden = !p;
+  const p = next.photo, list = siblings();
   $('place').hidden = list.length < 2;
   $('place').textContent = `${list.indexOf(p) + 1}/${list.length}`;
-  $('keep').setAttribute('aria-pressed', !!p?.kept);
   refresh();
   drawThumbs();
 }
 
-// Ảnh lướt qua lại được: cùng lượt chụp.
-const siblings = p => store.photos.filter(q => q.session === p.session);
+// Lướt qua lại theo đúng thứ tự trong lưới: mới nhất trước.
+const siblings = () => [...store.photos].reverse();
 
 let opening = 0;
 async function openPhoto(p) {
@@ -441,8 +425,8 @@ function commitEdit() {
   clearTimeout(exportTimer);
   exportJob = null;
   comparing = false;
-  const p = shot?.photo, now = pick(state);
-  if (!p || JSON.stringify(now) === JSON.stringify(pick(p.settings))) return;
+  const p = shot.photo, now = pick(state);
+  if (JSON.stringify(now) === JSON.stringify(pick(p.settings))) return;
   p.settings = now;
   p.saved = false;
   makeThumb(p, shot.src).then(() => {
@@ -452,9 +436,8 @@ function commitEdit() {
 }
 
 function step(d) {
-  const p = shot?.photo;
-  if (!p) return;
-  const list = siblings(p), q = list[list.indexOf(p) + d];
+  const p = shot.photo;
+  const list = siblings(), q = list[list.indexOf(p) + d];
   if (!q) return;
   commitEdit();
   openPhoto(q);
@@ -476,13 +459,14 @@ function openGallery() {
   cancelled = true;
   setMode('gallery');
   refresh();
-  drawGallery();
+  setCulling(false);
   // Giữ camera chạy một lúc để quay lại chụp được ngay.
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => { if (app.dataset.mode !== 'live') stopCamera(); }, 60000);
 }
 
 function closeGallery() {
+  setCulling(false);
   clearTimeout(idleTimer);
   setMode('live');
   refresh();
@@ -490,13 +474,32 @@ function closeGallery() {
   if (!camera()) startCamera();
 }
 
-const drawGallery = () => renderGallery($('photos'), {
-  open: openPhoto,
-  keep: p => { p.kept = !p.kept; store.updatePhoto(p); drawGallery(); },
-  remove: removePhotos,
-  clean: rest => { removePhotos(rest); prepare(latestSession().filter(p => p.kept && !p.saved)); },
-  save: savePhotos,
+let culling = false;
+const cull = createCull({
+  render: async p => {
+    const s = await loadPhoto(p);
+    return toBlob(compose(work, s, lookOf(p.settings), optionsOf(p.settings, 2400)), 0.92);
+  },
+  commit: list => {
+    if (list.length) removePhotos(list);
+    setCulling(false);
+  },
 });
+
+function setCulling(on) {
+  culling = on && store.photos.length > 0;
+  $('photos').hidden = culling;
+  $('cull').hidden = !culling;
+  $('galleryTitle').textContent = culling ? 'Xóa ảnh' : 'Thư viện';
+  cull.set(culling);
+  drawGallery();
+}
+
+function drawGallery() {
+  $('cullSwitch').disabled = !store.photos.length;
+  $('cullSwitch').setAttribute('aria-checked', culling);
+  if (culling) cull.refresh(); else renderGallery($('photos'), { open: openPhoto, save: savePhotos });
+}
 
 // Xóa có thể hoàn tác trong 6 giây, sau đó mới xóa hẳn khỏi máy.
 let trash = null;
@@ -547,7 +550,7 @@ async function savePhotos(list) {
     const files = job.files || await job.promise;
     $('toast').classList.remove('show');
     if (!await deliver(files)) return;
-    for (const p of job.list) { p.saved = true; p.kept = true; store.updatePhoto(p); }
+    for (const p of job.list) { p.saved = true; store.updatePhoto(p); }
     batch = null;
     if (app.dataset.mode === 'gallery') drawGallery();
   } catch (e) {
@@ -583,12 +586,11 @@ async function save() {
     const job = startExport();
     if (!job.file) toast('Đang tráng ảnh…');
     const file = job.file || await job.promise;
-    if (await deliver([file]) && p) {
-      p.saved = p.kept = true;
+    if (await deliver([file])) {
+      p.saved = true;
       if (shot?.photo === p) {
         // Ghi filter vừa đổi trước, để không bị đánh dấu là chưa lưu.
         p.settings = pick(state);
-        $('keep').setAttribute('aria-pressed', true);
         await makeThumb(p, shot.src);
       }
       store.updatePhoto(p);
@@ -721,21 +723,10 @@ for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, re
 $('shutter').addEventListener('click', e => { if (!e.detail) { press(); release(); } }); // bàn phím, VoiceOver
 $('open').addEventListener('click', openGallery);
 $('back').addEventListener('click', closeGallery);
-$('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', () => {
-  const [file] = $('file').files;
-  $('file').value = '';
-  if (file) importFile(file);
-});
+$('cullSwitch').addEventListener('click', () => setCulling(!culling));
 $('retake').addEventListener('click', closeReview);
-$('keep').addEventListener('click', () => {
-  const p = shot.photo;
-  p.kept = !p.kept;
-  $('keep').setAttribute('aria-pressed', p.kept);
-  store.updatePhoto(p);
-});
 $('drop').addEventListener('click', () => {
-  const p = shot.photo, list = siblings(p), i = list.indexOf(p), q = list[i + 1] || list[i - 1];
+  const p = shot.photo, list = siblings(), i = list.indexOf(p), q = list[i + 1] || list[i - 1];
   commitEdit();
   removePhotos([p]);
   if (q) openPhoto(q); else closeReview();

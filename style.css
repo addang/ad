@@ -64,7 +64,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .strip { display: flex; gap: 9px; height: 100%; overflow-x: auto; padding: 2px 14px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
 .film { flex: 0 0 auto; min-width: 70px; display: grid; grid-template-rows: 64px auto; justify-items: center; gap: 4px; color: var(--muted); font-size: 13px; touch-action: pan-x; }
-.film .cam { width: 70px; height: 64px; padding: 5px 4px; border-radius: 9px; background: #fffaf0; border: 3px solid #0000; background-clip: padding-box; transition: transform .15s; }
+.film .cam { width: 70px; height: 64px; padding: 5px 4px; border-radius: 9px; border: 3px solid #0000; background-clip: padding-box; transition: transform .15s; }
 .film span { white-space: nowrap; }
 .film[aria-pressed=true] { color: var(--amber); }
 .film[aria-pressed=true] .cam { border-color: var(--amber); }

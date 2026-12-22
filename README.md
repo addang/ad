@@ -1,4 +1,4 @@
-# Máy Film
+# Linh Đi Cafe
 
 Web app chụp ảnh có filter cho iPhone. Không cần App Store. Ảnh chỉ được xử lý trên máy, không gửi đi đâu.
 

@@ -153,6 +153,9 @@ function layoutFull() {
   const y = h <= floor - bar ? (bar + floor - h) / 2 : spare > 0 ? Math.min(bar, spare) : spare / 2;
   view.style.top = `${y}px`;
   $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
+  // Dòng ngày nhích vào để không bị dock và nút đổi camera che (ảnh chụp vẫn in ở góc).
+  $('stamp').style.right = '60px';
+  $('stamp').style.bottom = `${Math.max(h * 0.05, y + h - floor + 10)}px`;
   // Hai dock nằm sát trên thanh dưới cho vừa tầm ngón cái, tự thu lại khi thiếu chỗ.
   const room = floor - 10;
   $('docks').style.bottom = `${box.height - room}px`;
@@ -162,7 +165,7 @@ function layoutFull() {
 function layoutView() {
   if (app.classList.contains('full')) { layoutFull(); return; }
   const box = $('finder').getBoundingClientRect(), view = $('view');
-  view.style.top = '';
+  view.style.top = $('stamp').style.right = $('stamp').style.bottom = '';
   const c = $('review'), r = reviewing() ? c.width / c.height : RATIOS[state.ratio];
   const gap = reviewing() ? 16 : 0;
   const w = Math.max(1, Math.min(box.width - gap, (box.height - gap) * r));
@@ -352,7 +355,7 @@ async function loadPhoto(p) {
 
 async function makeFile(s, settings) {
   const d = s.date, n = (v, l = 2) => String(v).padStart(l, '0');
-  const name = `mayfilm-${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}-${n(d.getMilliseconds(), 3)}.jpg`;
+  const name = `linhdicafe-${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}-${n(d.getMilliseconds(), 3)}.jpg`;
   const blob = await toBlob(compose(work, s, lookOf(settings), optionsOf(settings, 4096)), 0.94);
   return new File([blob], name, { type: 'image/jpeg' });
 }
@@ -627,7 +630,7 @@ function buildStrip() {
 function lockControls() {
   $('ratio').disabled = busy;
   $('timer').disabled = busy || reviewing();
-  $('open').disabled = $('flip').disabled = $('flipTop').disabled = busy;
+  $('open').disabled = $('flip').disabled = busy;
 }
 
 function refresh() {
@@ -744,7 +747,6 @@ $('tabs').addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.id;
   if (id) selectTab(id);
 });
-$('flipTop').addEventListener('click', () => $('flip').click());
 cramped.addEventListener('change', refresh);
 $('lens').addEventListener('click', () => (panel === 'lens' ? openPanel('strip', -1) : openPanel('lens', 1)));
 $('glass').innerHTML = LENSES.map(l => `<button type="button" data-id="${l.id}"><b>${l.code}</b>${l.level ? `<span>${l.name}</span>` : ''}</button>`).join('');

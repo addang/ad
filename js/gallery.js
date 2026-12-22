@@ -29,7 +29,7 @@ export function sharpest(list) {
 export function renderGallery(root, actions) {
   root.textContent = '';
   if (!photos.length) {
-    root.append(el('p', { className: 'empty', textContent: 'Chưa có ảnh nào. Ảnh chụp bằng Máy Film sẽ tự lưu ở đây.' }));
+    root.append(el('p', { className: 'empty', textContent: 'Chưa có ảnh nào. Ảnh chụp bằng Linh Đi Cafe sẽ tự lưu ở đây.' }));
     return;
   }
   const list = [...photos].reverse();

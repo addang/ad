@@ -182,12 +182,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .install .pair button { min-height: 48px; padding-inline: 6px; }
 
 /* Khung dọc 3:4 và 9:16: camera tràn màn hình, mọi nút là một màu trắng nằm đè lên hình */
-#flipTop, .docks { display: none; }
+.docks { display: none; }
 .full .finder { grid-area: 1 / 1 / -1 / -1; background: #000; place-items: start center; }
-.full .plate { grid-area: 1 / 1; color: #fff; background: linear-gradient(#0009, #0004); border: 0; box-shadow: none; }
+.full .plate { grid-area: 1 / 1; grid-template-columns: repeat(4, 1fr); color: #fff; background: linear-gradient(#0009, #0004); border: 0; box-shadow: none; }
 .full .brand { display: none; }
-.full #flipTop { display: grid; }
-.full #flipTop .eng { white-space: nowrap; }
 .full .cap { color: #fff; background: #0003; border-color: #fff9; box-shadow: none; }
 .full .dial.on .cap, .full .dial[aria-expanded=true] .cap { color: #111; background: #fff; border-color: #fff; }
 .full .body { grid-area: 3 / 1; position: relative; z-index: 1; padding: 0; border: 0; background: none; }
@@ -196,7 +194,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .full .drawer { background: #0008; }
 .full .drawer:has(> .strip:not([hidden])) { display: none; }
 .full .controls { margin-top: 4px; }
-.full #flip { visibility: hidden; }
 .full .last { background: #0006; box-shadow: 0 0 0 1px #fff9; }
 .full .sliders output, .full .level output, .full .glass [aria-pressed=true], .full .glass [aria-pressed=true] b { color: #fff; }
 .full .glass [aria-pressed=true] { border-color: #fff; background: #fff3; }

@@ -5,6 +5,8 @@ import { LENSES } from './lenses.js';
 import * as store from './store.js';
 import { latestSession, renderGallery } from './gallery.js';
 import { createCull } from './cull.js';
+import { cameraIcon } from './cameras.js';
+import { askInstall } from './install.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -44,6 +46,7 @@ let cameraState = null; // cài đặt camera, cất tạm trong lúc xem ảnh
 const persist = () => { if (!cameraState) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* chế độ riêng tư */ } };
 
 let panel = 'strip'; // 'strip' | 'adjust' | 'lens'
+let asked = false; // đã qua hộp thoại thêm vào màn hình chính
 let comparing = false, busy = false, cancelled = false;
 let shot = null;       // ảnh đang xem: { src, w, h, mirror, date, photo }
 let stream = null, cameraRequest = 0;
@@ -144,24 +147,7 @@ function layoutView() {
   $('stamp').style.fontSize = `${Math.min(w, w / r) * STAMP_SCALE}px`;
 }
 
-const thumbSource = document.createElement('canvas');
-thumbSource.width = 136; thumbSource.height = 128;
-let thumbsAt = 0, liveAt = 0;
-
-function drawThumbs() {
-  if (!work || panel !== 'strip') return;
-  const s = reviewing() ? shot : camera();
-  if (!s?.w) return;
-  thumbsAt = performance.now();
-  const { width: tw, height: th } = thumbSource, k = Math.max(tw / s.w, th / s.h);
-  thumbSource.getContext('2d').drawImage(s.src, (tw - s.w * k) / 2, (th - s.h * k) / 2, s.w * k, s.h * k);
-  for (const b of $('strip').children) {
-    const c = b.firstElementChild;
-    if (work.render(thumbSource, tw, th, tw, th, { filter: FILTERS.get(b.dataset.id) || null, strength: 1, smoothing: 0, grain: 0 }, s.mirror)) {
-      c.getContext('2d').drawImage(work.canvas, 0, 0);
-    }
-  }
-}
+let liveAt = 0;
 
 function loop() {
   requestAnimationFrame(loop);
@@ -177,8 +163,6 @@ function loop() {
   if (w < 2) return;
   const h = Math.round(w / r);
   live.render(cam.src, cam.w, cam.h, w, h, look(), cam.mirror);
-  // Đang chụp liên tiếp thì dành sức cho việc chụp.
-  if (!busy && !queue.length && performance.now() - lastShot > 1000 && performance.now() - thumbsAt > 1500) drawThumbs();
 }
 
 // ---------- Chụp ----------
@@ -186,7 +170,7 @@ function loop() {
 const SESSION_GAP = 2 * 60 * 1000; // nghỉ quá 2 phút thì tính là lượt chụp mới
 const BURST_DELAY = 350, BURST_EVERY = 180;
 const queue = [], pool = [];
-let processing = false, lastShot = -1e9, holdTimer, warned = false;
+let processing = false, holdTimer, warned = false;
 
 function capture() {
   const cam = camera();
@@ -195,7 +179,6 @@ function capture() {
   const c = pool.pop() || document.createElement('canvas');
   if (c.width !== cam.w || c.height !== cam.h) { c.width = cam.w; c.height = cam.h; }
   c.getContext('2d').drawImage(cam.src, 0, 0, cam.w, cam.h);
-  lastShot = performance.now();
   const now = Date.now(), last = store.photos.at(-1);
   const id = Math.max(now, last ? last.id + 1 : 0);
   const p = {
@@ -401,7 +384,6 @@ function openReview(next, settings) {
   $('place').hidden = list.length < 2;
   $('place').textContent = `${list.indexOf(p) + 1}/${list.length}`;
   refresh();
-  drawThumbs();
 }
 
 // Lướt qua lại theo đúng thứ tự trong lưới: mới nhất trước.
@@ -609,7 +591,7 @@ function buildTabs() {
 
 function buildStrip() {
   const cat = CATEGORIES.find(c => c.id === state.tab);
-  const strip = $('strip'), tile = f => `<button type="button" class="film" data-id="${f.id}"><canvas width="136" height="128"></canvas><span>${f.name}</span></button>`;
+  const strip = $('strip'), tile = f => `<button type="button" class="film" data-id="${f.id}">${cameraIcon(f.id)}<span>${f.name}</span></button>`;
   // Giữ nguyên ô "Gốc", chỉ thay các ô filter.
   if (!strip.firstElementChild) strip.innerHTML = tile({ id: '', name: 'Gốc' });
   while (strip.children.length > 1) strip.lastElementChild.remove();
@@ -671,7 +653,6 @@ function openPanel(name, direction) {
   if (panel === name) return;
   panel = name;
   refresh();
-  if (name === 'strip') drawThumbs();
   slideIn([$(PANELS[name])], direction);
 }
 
@@ -684,7 +665,6 @@ $('tabs').addEventListener('click', e => {
   if (direction) { state.tab = id; buildStrip(); }
   if (!wasStrip) { openPanel('strip', -1); return; }
   if (!direction) return;
-  drawThumbs();
   refresh();
   slideIn([...$('strip').children].slice(1), direction);
 });
@@ -759,12 +739,13 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, endTouch);
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelled = true; release(); stopCamera(); } else if (app.dataset.mode === 'live') startCamera();
+  if (document.hidden) { cancelled = true; release(); stopCamera(); } else if (asked && app.dataset.mode === 'live') startCamera();
 });
 addEventListener('pagehide', emptyTrash);
 new ResizeObserver(layoutView).observe($('finder'));
 
 // ---------- Khởi động ----------
+$('dateCap').textContent = `'${String(new Date().getFullYear() % 100).padStart(2, '0')}`;
 buildTabs();
 buildStrip();
 refresh();
@@ -783,7 +764,8 @@ store.openStore().then(async () => {
 }).catch(console.error);
 navigator.storage?.persist?.().catch(() => {});
 if (live && work) {
-  startCamera();
+  // Hỏi thêm vào màn hình chính trước, để hai hộp thoại không chồng lên nhau.
+  askInstall().then(() => { asked = true; startCamera(); });
   loop();
   // Tính sẵn bảng màu, mỗi lần một filter, để lúc đổi nhóm không bị khựng.
   const todo = [...FILTERS.values()];

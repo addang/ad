@@ -22,7 +22,7 @@
     <button class="dial" id="timer" type="button"><span class="cap" id="timerV">0s</span><span class="eng">Hẹn giờ</span></button>
     <div class="brand" aria-hidden="true"><i class="lens"></i></div>
     <button class="dial" id="lens" type="button" aria-expanded="false" aria-controls="lensPanel"><span class="cap" id="lensV"></span><span class="eng">Kính lọc</span></button>
-    <button class="dial" id="date" type="button" aria-pressed="false"><span class="cap date">'26</span><span class="eng">Ngày</span></button>
+    <button class="dial" id="date" type="button" aria-pressed="false"><span class="cap date" id="dateCap"></span><span class="eng">Ngày</span></button>
   </header>
 
   <section class="finder" id="finder" aria-label="Khung ngắm">
@@ -84,6 +84,28 @@
       <button type="button" class="pill" id="commit"></button>
     </div>
   </section>
+  <dialog class="install" id="install" aria-labelledby="installTitle">
+    <img src="icons/180.png" alt="" width="68" height="68">
+    <div id="installAsk">
+      <h2 id="installTitle">Bạn có muốn thêm Shortcut vào màn hình chính không?</h2>
+      <p>Mở app nhanh hơn, toàn màn hình và giữ ảnh trong Thư viện an toàn hơn.</p>
+      <div class="pair"><button type="button" class="key" id="installNo">Để sau</button><button type="button" class="pill" id="installYes">Thêm</button></div>
+    </div>
+    <div id="installGuide" hidden>
+      <h2>Làm 3 bước này nhé</h2>
+      <ol id="stepsApple">
+        <li>Bấm nút <b>Chia sẻ</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.500 12 3l4 3.500M7 10H5v11h14V10h-2"/></svg> của Safari. Nếu không thấy, bấm nút <b>•••</b> trước.</li>
+        <li>Kéo xuống, chọn <b>Thêm vào MH chính</b>.</li>
+        <li>Bấm <b>Thêm</b>, rồi mở Máy Film từ icon mới.</li>
+      </ol>
+      <ol id="stepsOther">
+        <li>Mở menu <b>⋮</b> của trình duyệt.</li>
+        <li>Chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.</li>
+        <li>Xác nhận, rồi mở Máy Film từ icon mới.</li>
+      </ol>
+      <div class="pair"><button type="button" class="key" id="installClose">Đóng</button><button type="button" class="pill" id="installDone">Đã thêm xong</button></div>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="undo" hidden>Hoàn tác</button></div>
 </main>
 <script type="module" src="js/app.js"></script>

@@ -3,7 +3,7 @@ export const RATIOS = { '3:4': 3 / 4, '1:1': 1, '9:16': 9 / 16, '4:3': 4 / 3 };
 export const STAMP_SCALE = 0.04;
 
 const pad = n => String(n).padStart(2, '0');
-export const dateText = d => `'${pad(d.getFullYear() % 100)} ${pad(d.getMonth() + 1)} ${pad(d.getDate())}`;
+export const dateText = d => `${pad(d.getDate())} ${pad(d.getMonth() + 1)} '${pad(d.getFullYear() % 100)}`;
 
 function drawStamp(ctx, w, h, date) {
   const size = Math.min(w, h) * STAMP_SCALE;

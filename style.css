@@ -33,7 +33,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .dial:active .cap { transform: translateY(1px); box-shadow: inset 0 1px 3px #0005; }
 .dial.on .cap { background: #33312c; color: var(--amber); border-color: #1a1916; box-shadow: inset 0 1px 3px #000; }
 .dial:disabled { opacity: .45; }
-.cap.date { font: 700 11px DSEG, monospace; }
+.cap.date { font: 700 12px DSEG, monospace; }
 .eng { font-size: 13px; }
 .lens { display: block; width: 46px; height: 32px; border-radius: 5px; border: 3px solid #56554f;
   background: linear-gradient(125deg, #ffffff70 0 18%, #0000 19%), radial-gradient(circle at 60% 60%, #56738a, #16212b 70%); }
@@ -63,11 +63,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   padding: 9px 0 calc(env(safe-area-inset-bottom) + 8px); }
 .strip { display: flex; gap: 9px; height: 100%; overflow-x: auto; padding: 2px 14px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
-.film { flex: 0 0 68px; display: grid; grid-template-rows: 64px auto; gap: 4px; color: var(--muted); font-size: 13px; text-align: center; touch-action: pan-x; }
-.film canvas { width: 68px; height: 64px; border-radius: 4px; background: #0008; border: 2px solid #0000; }
-.film span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.film { flex: 0 0 auto; min-width: 70px; display: grid; grid-template-rows: 64px auto; justify-items: center; gap: 4px; color: var(--muted); font-size: 13px; touch-action: pan-x; }
+.film .cam { width: 70px; height: 64px; padding: 5px 4px; border-radius: 9px; background: #fffaf0; border: 3px solid #0000; background-clip: padding-box; transition: transform .15s; }
+.film span { white-space: nowrap; }
 .film[aria-pressed=true] { color: var(--amber); }
-.film[aria-pressed=true] canvas { border-color: var(--amber); }
+.film[aria-pressed=true] .cam { border-color: var(--amber); }
+.film:active .cam { transform: scale(.94); }
 .sliders { height: 100%; padding: 0 18px; display: grid; align-content: space-evenly; }
 .sliders label, .level { display: grid; grid-template-columns: 62px 1fr 34px; gap: 10px; align-items: center; }
 .sliders output, .level output { text-align: right; color: var(--amber); }
@@ -167,3 +168,15 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
 .grid .pic { aspect-ratio: 3 / 4; }
 #app[data-mode=gallery] .toast { top: auto; bottom: calc(env(safe-area-inset-bottom) + 24px); }
+
+/* Hộp thoại thêm vào màn hình chính */
+.install { width: min(340px, calc(100vw - 36px)); padding: 22px 20px 20px; border: 1px solid #7d7c77; border-radius: 18px; color: var(--ink); background: linear-gradient(var(--chrome-hi), #d5d4cf); box-shadow: 0 16px 50px #000a; text-align: center; }
+.install::backdrop { background: #000a; }
+.install > img { border-radius: 16px; box-shadow: 0 2px 7px #0007; }
+.install h2 { margin: 14px 0 8px; font-size: 21px; font-weight: 600; line-height: 1.25; }
+.install p { margin: 0; font-size: 16px; line-height: 1.4; color: #45443e; }
+.install ol { margin: 10px 0 0; padding-left: 24px; text-align: left; font-size: 17px; line-height: 1.4; }
+.install li + li { margin-top: 9px; }
+.install svg { width: 21px; height: 21px; vertical-align: -4px; }
+.install .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; align-items: center; }
+.install .pair button { min-height: 48px; padding-inline: 6px; }

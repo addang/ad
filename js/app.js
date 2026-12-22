@@ -7,6 +7,7 @@ import { latestSession, renderGallery } from './gallery.js';
 import { createCull } from './cull.js';
 import { cameraIcon } from './cameras.js';
 import { askInstall } from './install.js';
+import { playShutter } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -203,6 +204,7 @@ function capture() {
   const cam = camera();
   if (!cam) { toast('Camera chưa sẵn sàng'); return false; }
   if (queue.length >= 16) { toast('Đang lưu ảnh, chờ một chút'); return false; }
+  playShutter();
   const c = pool.pop() || document.createElement('canvas');
   if (c.width !== cam.w || c.height !== cam.h) { c.width = cam.w; c.height = cam.h; }
   c.getContext('2d').drawImage(cam.src, 0, 0, cam.w, cam.h);
@@ -295,10 +297,12 @@ function showLatest() {
 }
 
 async function countdown(seconds) {
-  for (let n = seconds; n > 0 && !cancelled; n--) {
-    $('count').textContent = n;
+  // Đếm theo đồng hồ, để máy bận cũng không đếm chậm đi.
+  const end = performance.now() + seconds * 1000;
+  for (let left; (left = end - performance.now()) > 0 && !cancelled;) {
+    $('count').textContent = Math.ceil(left / 1000);
     $('count').hidden = false;
-    for (let i = 0; i < 10 && !cancelled; i++) await sleep(100);
+    await sleep(Math.min(100, left));
   }
   $('count').hidden = true;
 }

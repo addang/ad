@@ -389,14 +389,54 @@ function refresh() {
   if (reviewing()) { drawReview(); prepareExport(); } else layoutView();
 }
 
+// Cuộn phim: dải cũ trượt ra, dải mới trượt vào theo hướng của nút vừa bấm.
+let ghost = null;
+function windFilm(direction, change) {
+  const drawer = $('drawer');
+  ghost?.remove();
+  ghost = null;
+  if (!direction || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+  const old = adjusting ? $('sliders') : $('strip'), copy = old.cloneNode(true), scroll = old.scrollLeft;
+  const canvases = old.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((c, i) => c.getContext('2d').drawImage(canvases[i], 0, 0));
+  for (const e of [copy, ...copy.querySelectorAll('[id]')]) e.removeAttribute('id');
+  copy.classList.add('ghost');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.inert = true;
+  change();
+  drawer.append(copy);
+  copy.scrollLeft = scroll;
+  ghost = copy;
+
+  const w = drawer.clientWidth * direction;
+  copy.animate([{ transform: 'none' }, { transform: `translateX(${-w}px)` }],
+    { duration: 240, easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' })
+    .finished.then(() => { copy.remove(); if (ghost === copy) ghost = null; }, () => {});
+  const now = adjusting ? $('sliders') : $('strip'), items = [...now.children];
+  if (direction < 0) items.reverse();
+  items.forEach((el, i) => {
+    for (const a of el.getAnimations()) a.cancel();
+    el.animate([
+      { transform: `translateX(${w}px)`, filter: 'blur(3px) brightness(1.8)' },
+      { transform: `translateX(${-7 * direction}px)`, filter: 'none', offset: 0.78 },
+      { transform: 'none', filter: 'none' },
+    ], { duration: 460, delay: 170 + i * 35, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards' });
+  });
+}
+
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
 
 $('tabs').addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.id;
   if (!id) return;
-  adjusting = id === 'adjust';
-  if (!adjusting) { state.tab = id; buildStrip(); }
-  refresh();
+  const order = [...$('tabs').children].map(b => b.dataset.id);
+  const from = order.indexOf(adjusting ? 'adjust' : state.tab), to = order.indexOf(id);
+  windFilm(Math.sign(to - from), () => {
+    if (to === from) return;
+    adjusting = id === 'adjust';
+    if (!adjusting) { state.tab = id; buildStrip(); }
+    refresh();
+  });
 });
 $('strip').addEventListener('click', e => {
   const b = e.target.closest('button');

@@ -42,7 +42,7 @@
   </section>
 
   <section class="body">
-    <div class="drawer">
+    <div class="drawer" id="drawer">
       <div class="strip" id="strip" role="group" aria-label="Chọn filter"></div>
       <div class="sliders" id="sliders" hidden>
         <label><span>Filter</span><input type="range" id="strength" min="0" max="100"><output></output></label>
@@ -50,6 +50,7 @@
         <label><span>Hạt film</span><input type="range" id="grain" min="0" max="100"><output></output></label>
       </div>
     </div>
+    <div class="base">
     <nav class="tabs" id="tabs" aria-label="Thể loại filter"></nav>
     <div class="controls live-only">
       <button type="button" class="side" id="import"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-3 4 4"/></svg><span>Ảnh có sẵn</span></button>
@@ -60,6 +61,7 @@
       <button type="button" class="side" id="retake"><svg viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></svg><span>Chụp tiếp</span></button>
       <button type="button" class="pill save" id="save">Lưu ảnh</button>
       <span class="side hint">Giữ vào ảnh để xem bản gốc</span>
+    </div>
     </div>
   </section>
   <input type="file" id="file" accept="image/*" hidden>

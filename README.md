@@ -1,0 +1,24 @@
+# Máy Film
+
+Web app chụp ảnh có filter cho iPhone. Không cần App Store. Ảnh chỉ được xử lý trên máy, không gửi đi đâu.
+
+**Cài lên iPhone** (iOS 15 trở lên): mở trang bằng Safari, bấm Chia sẻ, chọn "Thêm vào MH chính".
+
+## Filter
+
+| Film | Hàn Quốc | Nhật Bản | Vintage |
+|---|---|---|---|
+| Portra 400 | Da sáng | Sakura | Polaroid SX-70 |
+| Gold 200 | Pastel trong | Pro 400H | Máy dùng 1 lần |
+| Superia 400 | K-Drama | Anime | Hè phai màu |
+| Ektar 100 | K-Pop | Kyoto | Kodachrome 64 |
+| CineStill 800T | Cà phê Seoul | Tokyo đêm | Hồng Kông 80s |
+
+Thông số lấy từ [EmulsionPresets](https://github.com/peva3/EmulsionPresets) (MIT). `js/lut.js` mô phỏng gần đúng cách
+Lightroom áp các thông số đó, nên màu không giống Lightroom tuyệt đối. Muốn chỉnh filter thì sửa `js/filters.js`.
+
+## Chạy thử
+
+Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`. Camera chỉ hoạt động trên HTTPS hoặc localhost.
+
+Giấy phép của preset và font nằm trong `licenses/`.

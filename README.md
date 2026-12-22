@@ -36,5 +36,5 @@ Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`
 
 Giấy phép của preset và font nằm trong `licenses/`.
 
-Tỉ lệ 9:16 cho khung ngắm tràn màn hình; bên phải có hai dock dọc:
+Hai tỉ lệ dọc 3:4 và 9:16 cho khung ngắm tràn màn hình; bên phải có hai dock dọc:
 tên các filter (chạm hoặc lướt ngón tay để chọn) và icon các nhóm.

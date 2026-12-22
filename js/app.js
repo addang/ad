@@ -137,21 +137,24 @@ function camera() {
 }
 
 // ---------- Khung ngắm ----------
-// Tỉ lệ 9:16: khung ngắm tràn màn hình, hai thanh trên dưới trong suốt, filter và nhóm filter là hai dock bên phải.
+// Hai tỉ lệ dọc 3:4 và 9:16: khung ngắm tràn màn hình, hai thanh trên dưới trong suốt, filter và nhóm filter là hai dock bên phải.
 const cramped = matchMedia('(orientation: landscape) and (max-height: 560px)');
-const isFull = () => state.ratio === '9:16' && !reviewing() && !cramped.matches;
+const isFull = () => RATIOS[state.ratio] < 1 && !reviewing() && !cramped.matches;
 
 function layoutFull() {
-  const box = $('finder').getBoundingClientRect(), view = $('view'), r = RATIOS['9:16'];
+  const box = $('finder').getBoundingClientRect(), view = $('view'), r = RATIOS[state.ratio];
   const bar = document.querySelector('.plate').getBoundingClientRect().bottom - box.top;
   // Màn hình ngắn thì hai đầu ảnh lấn ra ngoài tối đa 8%, ngắn hơn nữa mới thu nhỏ.
   const w = Math.max(1, Math.min(box.width, box.height * 1.08 * r)), h = w / r, spare = box.height - h;
   view.style.width = `${w}px`;
   view.style.height = `${h}px`;
-  view.style.top = `${spare > 0 ? Math.min(bar, spare) : spare / 2}px`;
+  const floor = document.querySelector('.body').getBoundingClientRect().top - box.top;
+  // Vừa khoảng giữa hai thanh thì nằm chính giữa, dài hơn thì chui xuống dưới hai thanh trong suốt.
+  const y = h <= floor - bar ? (bar + floor - h) / 2 : spare > 0 ? Math.min(bar, spare) : spare / 2;
+  view.style.top = `${y}px`;
   $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
   // Hai dock nằm sát trên thanh dưới cho vừa tầm ngón cái, tự thu lại khi thiếu chỗ.
-  const room = document.querySelector('.body').getBoundingClientRect().top - box.top - 10;
+  const room = floor - 10;
   $('docks').style.bottom = `${box.height - room}px`;
   $('docks').style.setProperty('--row', `${Math.min(36, (room - bar - 8 - 28) / 12)}px`);
 }
@@ -670,7 +673,7 @@ function slideIn(elements, direction) {
   }
 }
 
-// Dock của khung 9:16. Mục đang chọn to hơn và có dấu vàng.
+// Dock của khung dọc. Mục đang chọn to hơn và có dấu vàng.
 let dockTab = null;
 $('dockGroups').innerHTML = [...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }]
   .map(c => `<button type="button" data-id="${c.id}" aria-label="${c.name}">${svg(ICONS[c.id])}</button>`).join('');
@@ -678,31 +681,16 @@ $('dockGroups').addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.id;
   if (!id) return;
   selectTab(id === 'adjust' && panel === 'adjust' ? state.tab : id);
-  if (id !== 'adjust') playNames(id);
+  if (id !== 'adjust') playNames();
 });
-// Hiệu ứng chữ khi đổi nhóm, mỗi nhóm một kiểu để chọn. every: độ trễ giữa các dòng (ms).
-const NAME_EFFECTS = {
-  film: { // Trượt
-    from: { transform: 'translateX(26px)', opacity: 0 }, to: { transform: 'none', opacity: 1 },
-    duration: 260, every: 30, easing: 'cubic-bezier(.2, .8, .3, 1)' },
-  korea: { // Tan sương
-    from: { filter: 'blur(7px)', opacity: 0 }, to: { filter: 'blur(0)', opacity: 1 },
-    duration: 380, every: 0, easing: 'ease-out' },
-  japan: { // Lật bảng
-    from: { transform: 'perspective(240px) rotateX(-90deg)', opacity: 0 }, to: { transform: 'perspective(240px) rotateX(0)', opacity: 1 },
-    duration: 300, every: 45, easing: 'ease-out' },
-  vintage: { // Gõ chữ
-    from: { clipPath: 'inset(-4px 100% -4px 0)' }, to: { clipPath: 'inset(-4px 0 -4px 0)' },
-    duration: 300, every: 45, easing: 'steps(9)' },
-};
-function playNames(id) {
+// Đổi nhóm thì từng tên filter lật xuống như bảng giờ tàu. Ô "Gốc" luôn đứng yên.
+function playNames() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const { from, to, every, ...timing } = NAME_EFFECTS[id];
-  // Ô "Gốc" luôn đứng yên.
   [...$('dockFilters').children].slice(1).forEach((b, i) => {
     const text = b.firstElementChild;
     text.getAnimations().forEach(a => a.cancel());
-    text.animate([from, to], { ...timing, delay: i * every, fill: 'backwards' });
+    text.animate([{ transform: 'perspective(240px) rotateX(-90deg)', opacity: 0 }, { transform: 'perspective(240px) rotateX(0)', opacity: 1 }],
+      { duration: 300, delay: i * 45, easing: 'ease-out', fill: 'backwards' });
   });
 }
 function refreshDock() {

@@ -56,18 +56,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 /* Thân máy bọc da */
 .body { display: flex; flex-direction: column; padding-top: 9px; border-top: 3px solid var(--chrome-lo);
   background: radial-gradient(#ffffff0d 1px, #0000 1.4px) 0 0/5px 5px, radial-gradient(#0004 1px, #0000 1.4px) 2px 3px/5px 5px, var(--leather); }
-.drawer { position: relative; flex: none; height: 98px; padding-bottom: 8px; overflow: hidden; }
+.drawer { position: relative; flex: none; height: 92px; padding-bottom: 6px; overflow: hidden; }
 
 /* Đế máy mạ crôm, cùng chất liệu với nắp trên */
 .base { flex: 1; color: var(--ink); background: var(--metal); border-top: 1px solid #fff; box-shadow: 0 -2px 0 #0006;
   padding: 9px 0 calc(env(safe-area-inset-bottom) + 8px); }
 .strip { display: flex; gap: 9px; height: 100%; overflow-x: auto; padding: 2px 14px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
-.film { flex: 0 0 auto; min-width: 70px; display: grid; grid-template-rows: 64px auto; justify-items: center; gap: 4px; color: var(--muted); font-size: 13px; touch-action: pan-x; }
-.film .cam { width: 70px; height: 64px; padding: 5px 4px; border-radius: 9px; border: 3px solid #0000; background-clip: padding-box; transition: transform .15s; }
+.film { flex: 0 0 auto; min-width: 60px; display: grid; grid-template-rows: 46px auto; align-content: center; justify-items: center; gap: 6px; color: var(--muted); font-size: 13px; touch-action: pan-x; }
+.film .cam { width: 56px; height: 46px; padding: 4px 5px; border-radius: 9px; background: linear-gradient(#f4f1ea, #c3c2bd); border: 1px solid #7d7c77; box-shadow: inset 0 1px #fff, 0 2px 3px #0006; }
 .film span { white-space: nowrap; }
 .film[aria-pressed=true] { color: var(--amber); }
-.film[aria-pressed=true] .cam { border-color: var(--amber); }
+.film[aria-pressed=true] .cam { box-shadow: 0 0 0 2px var(--leather), 0 0 0 4px var(--amber); }
 .film:active .cam { transform: scale(.94); }
 .sliders { height: 100%; padding: 0 18px; display: grid; align-content: space-evenly; }
 .sliders label, .level { display: grid; grid-template-columns: 62px 1fr 34px; gap: 10px; align-items: center; }
@@ -181,7 +181,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .install .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; align-items: center; }
 .install .pair button { min-height: 48px; padding-inline: 6px; }
 
-/* Khung 9:16: camera tràn màn hình, mọi nút là một màu trắng nằm đè lên hình */
+/* Khung dọc 3:4 và 9:16: camera tràn màn hình, mọi nút là một màu trắng nằm đè lên hình */
 #flipTop, .docks { display: none; }
 .full .finder { grid-area: 1 / 1 / -1 / -1; background: #000; place-items: start center; }
 .full .plate { grid-area: 1 / 1; color: #fff; background: linear-gradient(#0009, #0004); border: 0; box-shadow: none; }

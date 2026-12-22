@@ -676,14 +676,41 @@ $('dockGroups').innerHTML = [...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }]
   .map(c => `<button type="button" data-id="${c.id}" aria-label="${c.name}">${svg(ICONS[c.id])}</button>`).join('');
 $('dockGroups').addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.id;
-  if (id) selectTab(id === 'adjust' && panel === 'adjust' ? state.tab : id);
+  if (!id) return;
+  selectTab(id === 'adjust' && panel === 'adjust' ? state.tab : id);
+  if (id !== 'adjust') playNames(id);
 });
+// Hiệu ứng chữ khi đổi nhóm, mỗi nhóm một kiểu để chọn. every: độ trễ giữa các dòng (ms).
+const NAME_EFFECTS = {
+  film: { // Trượt
+    from: { transform: 'translateX(26px)', opacity: 0 }, to: { transform: 'none', opacity: 1 },
+    duration: 260, every: 30, easing: 'cubic-bezier(.2, .8, .3, 1)' },
+  korea: { // Tan sương
+    from: { filter: 'blur(7px)', opacity: 0 }, to: { filter: 'blur(0)', opacity: 1 },
+    duration: 380, every: 0, easing: 'ease-out' },
+  japan: { // Lật bảng
+    from: { transform: 'perspective(240px) rotateX(-90deg)', opacity: 0 }, to: { transform: 'perspective(240px) rotateX(0)', opacity: 1 },
+    duration: 300, every: 45, easing: 'ease-out' },
+  vintage: { // Gõ chữ
+    from: { clipPath: 'inset(-4px 100% -4px 0)' }, to: { clipPath: 'inset(-4px 0 -4px 0)' },
+    duration: 300, every: 45, easing: 'steps(9)' },
+};
+function playNames(id) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const { from, to, every, ...timing } = NAME_EFFECTS[id];
+  // Ô "Gốc" luôn đứng yên.
+  [...$('dockFilters').children].slice(1).forEach((b, i) => {
+    const text = b.firstElementChild;
+    text.getAnimations().forEach(a => a.cancel());
+    text.animate([from, to], { ...timing, delay: i * every, fill: 'backwards' });
+  });
+}
 function refreshDock() {
   if (!app.classList.contains('full')) return;
   if (dockTab !== state.tab) {
     dockTab = state.tab;
     $('dockFilters').innerHTML = [{ id: '', name: 'Gốc' }, ...CATEGORIES.find(c => c.id === state.tab).filters]
-      .map(f => `<button type="button" data-id="${f.id}" data-name="${f.name}">${f.name}</button>`).join('');
+      .map(f => `<button type="button" data-id="${f.id}" data-name="${f.name}"><span>${f.name}</span></button>`).join('');
   }
   for (const b of $('dockFilters').children) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
   for (const b of $('dockGroups').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'adjust' ? panel : state.tab));

@@ -154,12 +154,12 @@ function layoutFull() {
   view.style.top = `${y}px`;
   $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
   // Dòng ngày nhích vào để không bị dock và nút đổi camera che (ảnh chụp vẫn in ở góc).
-  $('stamp').style.right = '60px';
+  $('stamp').style.right = '64px';
   $('stamp').style.bottom = `${Math.max(h * 0.05, y + h - floor + 10)}px`;
   // Hai dock nằm sát trên thanh dưới cho vừa tầm ngón cái, tự thu lại khi thiếu chỗ.
   const room = floor - 10;
   $('docks').style.bottom = `${box.height - room}px`;
-  $('docks').style.setProperty('--row', `${Math.min(36, (room - bar - 8 - 28) / 12)}px`);
+  $('docks').style.setProperty('--row', `${Math.min(40, (room - bar - 8 - 28) / 12)}px`);
 }
 
 function layoutView() {
@@ -635,6 +635,8 @@ function lockControls() {
 
 function refresh() {
   app.classList.toggle('full', isFull());
+  // Thanh trạng thái của Safari đổi màu theo thanh trên cùng.
+  document.querySelector('meta[name=theme-color]').content = isFull() ? '#000000' : '#c9c8c3';
   const lens = LENSES.find(l => l.id === state.lens), level = state[`lens-${lens.id}`];
   $('ratioV').textContent = state.ratio;
   $('timerV').textContent = `${state.timer}s`;

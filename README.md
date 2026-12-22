@@ -23,6 +23,12 @@ Nút "Kính lọc" mô phỏng kính gắn trước ống kính, mỗi loại c�
 GND (tối dần phía trời), Mist (mờ ảo), Macro (phóng to, nhoè rìa), Star (tia sao quanh đèn). Đây là hiệu ứng phần mềm,
 nên CPL không xoá được phản chiếu thật và ND không cứu được vùng đã cháy sáng. Mã nằm trong `js/renderer.js`.
 
+## Chụp và thư viện
+
+Bấm nút chụp là chụp ngay, giữ nút để chụp liên tục. Ảnh tự lưu vào thư viện trong app (IndexedDB) kèm bản gốc chưa filter,
+nên đổi filter sau vẫn được. Các ảnh chụp cách nhau dưới 2 phút thuộc cùng một lượt chụp. Muốn đưa ảnh vào app Ảnh của
+iPhone thì bấm "Lưu ảnh"; trình duyệt không cho web app tự ghi vào đó. Xóa app khỏi màn hình chính là mất thư viện này.
+
 ## Chạy thử
 
 Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`. Camera chỉ hoạt động trên HTTPS hoặc localhost.

@@ -31,13 +31,13 @@
       <canvas id="review" hidden></canvas>
       <span class="stamp" id="stamp" hidden></span>
       <div class="count" id="count" hidden></div>
+      <div class="place" id="place" hidden></div>
       <div class="flash" id="flash"></div>
     </div>
     <div class="notice" id="notice" hidden>
       <p id="noticeText"></p>
       <button type="button" class="pill" id="noticeBtn">Mở camera</button>
     </div>
-    <div class="toast" id="toast" role="status"></div>
   </section>
 
   <section class="body">
@@ -56,17 +56,27 @@
     <div class="base">
     <nav class="tabs" id="tabs" aria-label="Thể loại filter"></nav>
     <div class="controls live-only">
-      <button type="button" class="side" id="import"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-3 4 4"/></svg><span>Ảnh có sẵn</span></button>
+      <button type="button" class="side" id="open"><span class="last"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-3 4 4"/></svg><img id="lastShot" alt="" hidden><b id="shotCount" hidden></b></span><span>Thư viện</span></button>
       <button type="button" class="shutter" id="shutter" aria-label="Chụp"><i></i></button>
       <button type="button" class="side" id="flip"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4l2 2M20 13a8 8 0 0 1-14 4l-2-2M20 4v5h-5M4 20v-5h5"/></svg><span>Đổi camera</span></button>
     </div>
     <div class="controls review-only">
-      <button type="button" class="side" id="retake"><svg viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></svg><span>Chụp tiếp</span></button>
-      <button type="button" class="pill save" id="save">Lưu ảnh</button>
-      <span class="side hint">Giữ vào ảnh để xem bản gốc</span>
+      <button type="button" class="side" id="retake"><svg viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></svg><span>Quay lại</span></button>
+      <button type="button" class="key" id="drop">Xóa</button>
+      <button type="button" class="key" id="keep" aria-pressed="false">Giữ</button>
+      <button type="button" class="pill" id="save">Lưu ảnh</button>
     </div>
     </div>
   </section>
+  <section class="gallery" id="gallery" aria-label="Thư viện" hidden>
+    <header>
+      <button type="button" class="key" id="back">Chụp tiếp</button>
+      <h1>Thư viện</h1>
+      <button type="button" class="key" id="import">Thêm ảnh</button>
+    </header>
+    <div class="photos" id="photos"></div>
+  </section>
+  <div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="undo" hidden>Hoàn tác</button></div>
   <input type="file" id="file" accept="image/*" hidden>
 </main>
 <script type="module" src="js/app.js"></script>

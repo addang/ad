@@ -2,6 +2,8 @@ import { CATEGORIES, FILTERS } from './filters.js';
 import { Renderer } from './renderer.js';
 import { compose, dateText, RATIOS, STAMP_SCALE } from './compose.js';
 import { LENSES } from './lenses.js';
+import * as store from './store.js';
+import { latestSession, renderGallery } from './gallery.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -34,12 +36,15 @@ if (state.filter && !FILTERS.has(state.filter)) state.filter = DEFAULTS.filter;
 if (!CATEGORIES.some(c => c.id === state.tab)) state.tab = 'film';
 if (!RATIOS[state.ratio]) state.ratio = '3:4';
 if (!LENSES.some(l => l.id === state.lens)) state.lens = 'none';
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* chế độ riêng tư */ } };
+// Các thông số đi theo từng tấm ảnh, để sửa ảnh cũ không làm đổi cài đặt của camera.
+const PHOTO_KEYS = ['filter', 'strength', 'smoothing', 'grain', 'ratio', 'date', 'lens', ...LENSES.filter(l => l.level).map(l => `lens-${l.id}`)];
+const pick = s => Object.fromEntries(PHOTO_KEYS.map(k => [k, s[k]]));
+let cameraState = null; // cài đặt camera, cất tạm trong lúc xem ảnh
+const persist = () => { if (!cameraState) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* chế độ riêng tư */ } };
 
 let panel = 'strip'; // 'strip' | 'adjust' | 'lens'
 let comparing = false, busy = false, cancelled = false;
-let ratioBefore = null;
-let shot = null;       // ảnh đang xem lại: { src, w, h, mirror, date }
+let shot = null;       // ảnh đang xem: { src, w, h, mirror, date, photo }
 let stream = null, cameraRequest = 0;
 const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 video.setAttribute('playsinline', '');
@@ -53,18 +58,23 @@ try {
 }
 
 const reviewing = () => app.dataset.mode === 'review';
-const look = () => ({
-  filter: comparing ? null : FILTERS.get(state.filter) || null,
-  strength: state.strength / 100,
-  smoothing: comparing ? 0 : state.smoothing / 100,
-  grain: comparing ? 0 : state.grain / 100,
-  lens: comparing ? 'none' : state.lens,
-  lensLevel: (state[`lens-${state.lens}`] || 0) / 100,
+const lookOf = s => ({
+  filter: FILTERS.get(s.filter) || null,
+  strength: s.strength / 100,
+  smoothing: s.smoothing / 100,
+  grain: s.grain / 100,
+  lens: s.lens,
+  lensLevel: (s[`lens-${s.lens}`] || 0) / 100,
 });
+const PLAIN = { filter: null, strength: 0, smoothing: 0, grain: 0, lens: 'none', lensLevel: 0 };
+const look = () => (comparing ? PLAIN : lookOf(state));
+const optionsOf = (s, maxSide) => ({ ratio: RATIOS[s.ratio], date: s.date, maxSide });
 
 let toastTimer;
-function toast(text, ms = 2200) {
-  $('toast').textContent = text;
+function toast(text, ms = 2200, undo) {
+  $('toastText').textContent = text;
+  $('undo').hidden = !undo;
+  $('undo').onclick = () => { $('toast').classList.remove('show'); undo?.(); };
   $('toast').classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
@@ -89,7 +99,7 @@ async function startCamera() {
   stopCamera();
   const id = cameraRequest;
   if (!navigator.mediaDevices?.getUserMedia) {
-    notice('Trình duyệt này không mở được camera. Hãy mở bằng Safari, hoặc bấm "Ảnh có sẵn".');
+    notice('Trình duyệt này không mở được camera. Hãy mở bằng Safari, hoặc vào Thư viện để thêm ảnh có sẵn.');
     return;
   }
   try {
@@ -100,7 +110,7 @@ async function startCamera() {
     if (id !== cameraRequest) { s.getTracks().forEach(t => t.stop()); return; }
     stream = s;
     s.getVideoTracks()[0].addEventListener('ended', () => {
-      if (stream === s && !reviewing()) notice('Camera đã tạm dừng.', true);
+      if (stream === s) { stream = null; notice('Camera đã tạm dừng.', true); }
     });
     video.srcObject = s;
     await video.play();
@@ -116,6 +126,12 @@ async function startCamera() {
   }
 }
 
+// Khung hình hiện tại của camera, hoặc null nếu chưa sẵn sàng.
+function camera() {
+  if (!stream || !video.videoWidth || video.readyState < 2) return null;
+  return { src: video, w: video.videoWidth, h: video.videoHeight, mirror: state.facing === 'user' };
+}
+
 // ---------- Khung ngắm ----------
 function layoutView() {
   const box = $('finder').getBoundingClientRect(), view = $('view');
@@ -129,11 +145,11 @@ function layoutView() {
 
 const thumbSource = document.createElement('canvas');
 thumbSource.width = 136; thumbSource.height = 128;
-let thumbsAt = 0;
+let thumbsAt = 0, liveAt = 0;
 
 function drawThumbs() {
   if (!work || panel !== 'strip') return;
-  const s = reviewing() ? shot : { src: video, w: video.videoWidth, h: video.videoHeight, mirror: state.facing === 'user' };
+  const s = reviewing() ? shot : camera();
   if (!s?.w) return;
   thumbsAt = performance.now();
   const { width: tw, height: th } = thumbSource, k = Math.max(tw / s.w, th / s.h);
@@ -148,21 +164,123 @@ function drawThumbs() {
 
 function loop() {
   requestAnimationFrame(loop);
-  if (reviewing() || !live || !video.videoWidth || video.readyState < 2) return;
+  if (app.dataset.mode !== 'live') return;
+  // Đang ghi ảnh thì khung ngắm chạy chậm lại một chút để nhường máy.
+  const now = performance.now();
+  if (queue.length && now - liveAt < 60) return;
+  const cam = camera();
+  if (!cam) return;
+  liveAt = now;
   const r = RATIOS[state.ratio], dpr = Math.min(devicePixelRatio || 1, 2);
   const w = Math.min(1080, Math.round($('view').clientWidth * dpr));
   if (w < 2) return;
   const h = Math.round(w / r);
-  live.render(video, video.videoWidth, video.videoHeight, w, h, look(), state.facing === 'user');
-  if (!busy && performance.now() - thumbsAt > 1500) drawThumbs();
+  live.render(cam.src, cam.w, cam.h, w, h, look(), cam.mirror);
+  // Đang chụp liên tiếp thì dành sức cho việc chụp.
+  if (!busy && !queue.length && performance.now() - lastShot > 1000 && performance.now() - thumbsAt > 1500) drawThumbs();
 }
 
 // ---------- Chụp ----------
-function grab() {
-  const c = document.createElement('canvas');
-  c.width = video.videoWidth; c.height = video.videoHeight;
-  c.getContext('2d').drawImage(video, 0, 0);
-  return { src: c, w: c.width, h: c.height, mirror: state.facing === 'user', date: new Date() };
+// Lúc bấm chỉ chép khung hình rồi trả máy ngay; nén, làm ảnh nhỏ và ghi vào máy chạy nền phía sau.
+const SESSION_GAP = 2 * 60 * 1000; // nghỉ quá 2 phút thì tính là lượt chụp mới
+const BURST_DELAY = 350, BURST_EVERY = 180;
+const queue = [], pool = [];
+let processing = false, lastShot = -1e9, holdTimer, warned = false;
+
+function capture() {
+  const cam = camera();
+  if (!cam) { toast('Camera chưa sẵn sàng'); return false; }
+  if (queue.length >= 16) { toast('Đang lưu ảnh, chờ một chút'); return false; }
+  const c = pool.pop() || document.createElement('canvas');
+  if (c.width !== cam.w || c.height !== cam.h) { c.width = cam.w; c.height = cam.h; }
+  c.getContext('2d').drawImage(cam.src, 0, 0, cam.w, cam.h);
+  lastShot = performance.now();
+  const now = Date.now(), last = store.photos.at(-1);
+  const id = Math.max(now, last ? last.id + 1 : 0);
+  const p = {
+    id, time: now, session: last && now - last.time < SESSION_GAP ? last.session : id,
+    w: cam.w, h: cam.h, mirror: cam.mirror, settings: pick(state), canvas: c,
+  };
+  store.photos.push(p);
+  queue.push(p);
+  $('flash').getAnimations().forEach(a => a.cancel());
+  $('flash').animate([{ opacity: 0.85 }, { opacity: 0 }], 130);
+  showLatest();
+  processQueue();
+  return true;
+}
+
+const toBlob = (c, q) => new Promise((ok, fail) => c.toBlob(b => (b ? ok(b) : fail(new Error('toBlob'))), 'image/jpeg', q));
+
+async function makeThumb(p, src) {
+  const k = Math.min(1, 720 / Math.max(p.w, p.h)), small = document.createElement('canvas');
+  small.width = Math.round(p.w * k); small.height = Math.round(p.h * k);
+  small.getContext('2d').drawImage(src, 0, 0, small.width, small.height);
+  const c = compose(work, { src: small, w: small.width, h: small.height, mirror: p.mirror, date: new Date(p.time) },
+    lookOf(p.settings), optionsOf(p.settings, 480));
+  store.setThumb(p, await (await toBlob(c, 0.85)).arrayBuffer());
+}
+
+// Độ nét vùng giữa ảnh (phương sai Laplace), để gợi ý tấm không bị rung.
+const probe = document.createElement('canvas');
+probe.width = probe.height = 320;
+const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+function sharpness(src, w, h) {
+  const n = 320, side = Math.min(w, h) * 0.6;
+  probeCtx.drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, n, n);
+  const d = probeCtx.getImageData(0, 0, n, n).data, g = new Float32Array(n * n);
+  for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  let sum = 0, sq = 0, count = 0;
+  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+    const i = y * n + x, v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - n] - g[i + n];
+    sum += v; sq += v * v; count++;
+  }
+  return sq / count - (sum / count) ** 2;
+}
+
+// Ghi hết ảnh gốc trước (đóng app đột ngột cũng không mất), rồi mới làm ảnh nhỏ.
+async function processQueue() {
+  if (processing) return;
+  processing = true;
+  while (queue.length) {
+    await sleep(0);
+    const raw = queue.find(p => !p.tried && !p.gone), p = raw || queue[0], c = p.canvas;
+    try {
+      if (raw) {
+        p.tried = true;
+        if (!await store.savePhoto(p, await toBlob(c, 0.95)) && !warned) {
+          warned = true;
+          toast('Máy không cho lưu vào thư viện. Hãy lưu ảnh vào app Ảnh trước khi đóng.', 6000);
+        }
+        continue;
+      }
+      if (!p.gone) {
+        p.sharp = sharpness(c, p.w, p.h);
+        await makeThumb(p, c);
+        store.updatePhoto(p);
+        showLatest();
+      }
+      // Ghi hỏng thì giữ ảnh trong bộ nhớ, vẫn xem và lưu được.
+      if (p.stored || p.blob || p.gone) {
+        p.canvas = null;
+        if (shot?.src !== c && pool.length < 4) pool.push(c);
+      }
+    } catch (e) {
+      console.error(e);
+      if (raw) continue;
+    }
+    queue.splice(queue.indexOf(p), 1);
+    if (app.dataset.mode === 'gallery') drawGallery();
+  }
+  processing = false;
+}
+
+function showLatest() {
+  const list = latestSession(), last = [...list].reverse().find(p => p.url);
+  $('lastShot').hidden = !last;
+  if (last) $('lastShot').src = last.url;
+  $('shotCount').textContent = list.length;
+  $('shotCount').hidden = !list.length;
 }
 
 async function countdown(seconds) {
@@ -174,30 +292,32 @@ async function countdown(seconds) {
   $('count').hidden = true;
 }
 
-async function shoot() {
+async function press() {
   if (busy) { cancelled = true; return; }
-  if (!stream || !video.videoWidth || !$('notice').hidden) { toast('Camera chưa sẵn sàng'); return; }
+  if (!state.timer) {
+    // Bấm là chụp; giữ nút thì chụp liên tục tới khi thả.
+    if (!capture()) return;
+    clearTimeout(holdTimer);
+    const again = () => {
+      if (queue.length < 8 && !capture()) return;
+      holdTimer = setTimeout(again, BURST_EVERY);
+    };
+    holdTimer = setTimeout(again, BURST_DELAY);
+    return;
+  }
+  if (!camera()) { toast('Camera chưa sẵn sàng'); return; }
   busy = true; cancelled = false;
   $('shutter').classList.add('busy');
   $('shutter').setAttribute('aria-label', 'Dừng');
   lockControls();
-  let taken = null;
-  try {
-    await countdown(state.timer);
-    if (!cancelled && stream) {
-      taken = grab();
-      $('flash').classList.remove('go');
-      void $('flash').offsetWidth;
-      $('flash').classList.add('go');
-    }
-  } finally {
-    busy = false;
-    $('shutter').classList.remove('busy');
-    $('shutter').setAttribute('aria-label', 'Chụp');
-    lockControls();
-  }
-  if (taken) openReview(taken);
+  await countdown(state.timer);
+  busy = false;
+  $('shutter').classList.remove('busy');
+  $('shutter').setAttribute('aria-label', 'Chụp');
+  lockControls();
+  if (!cancelled) capture();
 }
+const release = () => clearTimeout(holdTimer);
 
 // ---------- Ảnh có sẵn ----------
 const MAX_IMPORT = 4096;
@@ -220,12 +340,9 @@ async function importFile(file) {
   toast('Đang mở ảnh…');
   try {
     const loaded = await loadFile(file);
-    // Ảnh ngang mở bằng khung ngang; quay lại camera thì trả về tỉ lệ cũ.
-    if (loaded.w > loaded.h && RATIOS[state.ratio] < 1) {
-      ratioBefore = state.ratio;
-      state.ratio = '4:3';
-    }
-    openReview(loaded);
+    const settings = pick(state);
+    if (loaded.w > loaded.h && RATIOS[settings.ratio] < 1) settings.ratio = '4:3';
+    openReview(loaded, settings);
   } catch (e) {
     console.error(e);
     toast('Không mở được ảnh này');
@@ -235,18 +352,16 @@ async function importFile(file) {
 // ---------- Xem lại và lưu ----------
 let exportJob = null, exportTimer, reviewQueued = false;
 
-function exportOptions(maxSide) {
-  return { ratio: RATIOS[state.ratio], date: state.date, maxSide };
+async function loadPhoto(p) {
+  const s = p.canvas ? { src: p.canvas, w: p.w, h: p.h } : await loadFile(await store.sourceOf(p));
+  return { ...s, mirror: p.mirror, date: new Date(p.time), photo: p };
 }
 
-function makeFile() {
-  return new Promise((resolve, reject) => {
-    const d = new Date(), n = v => String(v).padStart(2, '0');
-    const name = `mayfilm-${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}.jpg`;
-    comparing = false;
-    compose(work, shot, look(), exportOptions(4096)).toBlob(
-      b => (b ? resolve(new File([b], name, { type: 'image/jpeg' })) : reject(new Error('toBlob'))), 'image/jpeg', 0.94);
-  });
+async function makeFile(s, settings) {
+  const d = s.date, n = (v, l = 2) => String(v).padStart(l, '0');
+  const name = `mayfilm-${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}-${n(d.getMilliseconds(), 3)}.jpg`;
+  const blob = await toBlob(compose(work, s, lookOf(settings), optionsOf(settings, 4096)), 0.94);
+  return new File([blob], name, { type: 'image/jpeg' });
 }
 
 // Chuẩn bị file trước: iOS chỉ cho mở bảng chia sẻ ngay sau khi chạm.
@@ -259,7 +374,7 @@ function startExport() {
   clearTimeout(exportTimer);
   if (!exportJob) {
     const job = exportJob = { file: null };
-    job.promise = makeFile().then(f => (job.file = f));
+    job.promise = makeFile(shot, pick(state)).then(f => (job.file = f));
     job.promise.catch(() => { if (exportJob === job) exportJob = null; });
   }
   return exportJob;
@@ -272,7 +387,7 @@ function drawReview() {
     reviewQueued = false;
     if (!reviewing()) return;
     try {
-      const c = compose(work, shot, look(), exportOptions(1280)), v = $('review');
+      const c = compose(work, shot, look(), optionsOf(state, 1280)), v = $('review');
       v.width = c.width; v.height = c.height;
       v.getContext('2d').drawImage(c, 0, 0);
       layoutView();
@@ -283,55 +398,205 @@ function drawReview() {
   });
 }
 
-function openReview(next) {
+function setMode(mode) {
+  app.dataset.mode = mode;
+  $('live').hidden = mode === 'review';
+  $('review').hidden = mode !== 'review';
+  $('gallery').hidden = mode !== 'gallery';
+}
+
+function openReview(next, settings) {
   if (!work) return;
+  if (!cameraState) cameraState = { ...state };
+  Object.assign(state, settings);
   shot = next;
-  app.dataset.mode = 'review';
-  $('live').hidden = true;
-  $('review').hidden = false;
-  stopCamera();
-  notice('');
+  setMode('review');
+  const p = next.photo, list = p ? siblings(p) : [];
+  $('drop').hidden = $('keep').hidden = !p;
+  $('place').hidden = list.length < 2;
+  $('place').textContent = `${list.indexOf(p) + 1}/${list.length}`;
+  $('keep').setAttribute('aria-pressed', !!p?.kept);
   refresh();
   drawThumbs();
 }
 
-function closeReview() {
-  clearTimeout(exportTimer);
-  exportJob = null;
-  shot = null;
-  comparing = false;
-  if (ratioBefore) { state.ratio = ratioBefore; ratioBefore = null; }
-  app.dataset.mode = 'live';
-  $('live').hidden = false;
-  $('review').hidden = true;
-  refresh();
-  startCamera();
+// Ảnh lướt qua lại được: cùng lượt chụp.
+const siblings = p => store.photos.filter(q => q.session === p.session);
+
+let opening = 0;
+async function openPhoto(p) {
+  const id = ++opening;
+  try {
+    const s = await loadPhoto(p);
+    if (id !== opening) return;
+    openReview(s, p.settings);
+  } catch (e) {
+    console.error(e);
+    toast('Không mở được ảnh này');
+  }
 }
 
-async function save() {
-  let file;
+// Ghi lại filter đã đổi trên ảnh đang xem.
+function commitEdit() {
+  clearTimeout(exportTimer);
+  exportJob = null;
+  comparing = false;
+  const p = shot?.photo, now = pick(state);
+  if (!p || JSON.stringify(now) === JSON.stringify(pick(p.settings))) return;
+  p.settings = now;
+  p.saved = false;
+  makeThumb(p, shot.src).then(() => {
+    store.updatePhoto(p);
+    if (app.dataset.mode === 'gallery') drawGallery();
+  }, console.error);
+}
+
+function step(d) {
+  const p = shot?.photo;
+  if (!p) return;
+  const list = siblings(p), q = list[list.indexOf(p) + d];
+  if (!q) return;
+  commitEdit();
+  openPhoto(q);
+}
+
+function closeReview() {
+  opening++;
+  commitEdit();
+  shot = null;
+  Object.assign(state, cameraState);
+  cameraState = null;
+  openGallery();
+}
+
+// ---------- Thư viện ----------
+let idleTimer;
+function openGallery() {
+  release();
+  cancelled = true;
+  setMode('gallery');
+  refresh();
+  drawGallery();
+  // Giữ camera chạy một lúc để quay lại chụp được ngay.
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { if (app.dataset.mode !== 'live') stopCamera(); }, 60000);
+}
+
+function closeGallery() {
+  clearTimeout(idleTimer);
+  setMode('live');
+  refresh();
+  showLatest();
+  if (!camera()) startCamera();
+}
+
+const drawGallery = () => renderGallery($('photos'), {
+  open: openPhoto,
+  keep: p => { p.kept = !p.kept; store.updatePhoto(p); drawGallery(); },
+  remove: removePhotos,
+  clean: rest => { removePhotos(rest); prepare(latestSession().filter(p => p.kept && !p.saved)); },
+  save: savePhotos,
+});
+
+// Xóa có thể hoàn tác trong 6 giây, sau đó mới xóa hẳn khỏi máy.
+let trash = null;
+function emptyTrash() {
+  if (!trash) return;
+  clearTimeout(trash.timer);
+  store.erasePhotos(trash.list);
+  trash = null;
+}
+function removePhotos(list) {
+  emptyTrash();
+  store.hidePhotos(list);
+  trash = { list, timer: setTimeout(emptyTrash, 6000) };
+  if (app.dataset.mode === 'gallery') drawGallery();
+  toast(`Đã xóa ${list.length} ảnh`, 5500, () => {
+    if (!trash) return;
+    clearTimeout(trash.timer);
+    store.restorePhotos(trash.list);
+    trash = null;
+    if (app.dataset.mode === 'gallery') drawGallery();
+    showLatest();
+  });
+}
+
+let batch = null;
+function prepare(list) {
+  list = list.slice(0, 10); // mỗi lần tối đa 10 tấm cho nhẹ máy
+  const key = JSON.stringify(list.map(p => [p.id, p.settings]));
+  if (batch?.key === key) return batch;
+  const job = batch = { key, list, files: null };
+  job.promise = (async () => {
+    const files = [];
+    for (const p of list) {
+      files.push(await makeFile(await loadPhoto(p), p.settings));
+      await sleep(0);
+    }
+    return (job.files = files);
+  })();
+  job.promise.catch(() => { if (batch === job) batch = null; });
+  return job;
+}
+
+async function savePhotos(list) {
+  if (!list.length) return;
+  const job = prepare(list);
   try {
-    const job = startExport();
-    if (!job.file) toast('Đang tráng ảnh…');
-    file = job.file || await job.promise;
+    if (!job.files) toast(`Đang tráng ${job.list.length} ảnh…`, 60000);
+    const files = job.files || await job.promise;
+    $('toast').classList.remove('show');
+    if (!await deliver(files)) return;
+    for (const p of job.list) { p.saved = true; p.kept = true; store.updatePhoto(p); }
+    batch = null;
+    if (app.dataset.mode === 'gallery') drawGallery();
   } catch (e) {
     console.error(e);
     toast('Không tạo được ảnh, hãy thử lại');
-    return;
   }
-  if (navigator.canShare?.({ files: [file] })) {
+}
+
+// Đưa file ra ngoài app. Trả về true nếu người dùng đã lưu.
+async function deliver(files) {
+  if (navigator.canShare?.({ files })) {
     try {
-      await navigator.share({ files: [file] });
+      await navigator.share({ files });
+      return true;
     } catch (e) {
-      if (e.name === 'NotAllowedError') toast('Ảnh đã xong, bấm "Lưu ảnh" lần nữa');
+      if (e.name === 'NotAllowedError') toast('Ảnh đã xong, bấm lưu lần nữa');
       else if (e.name !== 'AbortError') { console.error(e); toast('Không mở được bảng chia sẻ'); }
+      return false;
     }
-    return;
   }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  for (const f of files) {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
   toast('Đã tải ảnh xuống');
+  return true;
+}
+
+async function save() {
+  const p = shot.photo;
+  try {
+    const job = startExport();
+    if (!job.file) toast('Đang tráng ảnh…');
+    const file = job.file || await job.promise;
+    if (await deliver([file]) && p) {
+      p.saved = p.kept = true;
+      if (shot?.photo === p) {
+        // Ghi filter vừa đổi trước, để không bị đánh dấu là chưa lưu.
+        p.settings = pick(state);
+        $('keep').setAttribute('aria-pressed', true);
+        await makeThumb(p, shot.src);
+      }
+      store.updatePhoto(p);
+    }
+  } catch (e) {
+    console.error(e);
+    toast('Không tạo được ảnh, hãy thử lại');
+  }
 }
 
 // ---------- Nút bấm ----------
@@ -353,7 +618,7 @@ function buildStrip() {
 function lockControls() {
   $('ratio').disabled = busy;
   $('timer').disabled = busy || reviewing();
-  $('import').disabled = $('flip').disabled = busy;
+  $('open').disabled = $('flip').disabled = busy;
 }
 
 function refresh() {
@@ -385,7 +650,7 @@ function refresh() {
   }
   lockControls();
   persist();
-  if (reviewing()) { drawReview(); prepareExport(); } else layoutView();
+  if (reviewing()) { drawReview(); prepareExport(); } else if (app.dataset.mode === 'live') layoutView();
 }
 
 // Đổi nhóm filter: các ô mới lướt nhẹ vào cùng lúc. Ô "Gốc" luôn đứng yên.
@@ -443,7 +708,7 @@ $('strip').addEventListener('click', e => {
 for (const k of ['strength', 'smoothing', 'grain']) {
   $(k).addEventListener('input', () => { state[k] = +$(k).value; refresh(); });
 }
-$('ratio').addEventListener('click', () => { ratioBefore = null; state.ratio = next(Object.keys(RATIOS), state.ratio); refresh(); });
+$('ratio').addEventListener('click', () => { state.ratio = next(Object.keys(RATIOS), state.ratio); refresh(); });
 $('timer').addEventListener('click', () => { state.timer = next([0, 3, 10], state.timer); refresh(); });
 $('date').addEventListener('click', () => { state.date = !state.date; refresh(); });
 $('flip').addEventListener('click', () => {
@@ -451,7 +716,11 @@ $('flip').addEventListener('click', () => {
   refresh();
   startCamera();
 });
-$('shutter').addEventListener('click', shoot);
+$('shutter').addEventListener('pointerdown', e => { if (e.button === 0) press(); });
+for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, release);
+$('shutter').addEventListener('click', e => { if (!e.detail) { press(); release(); } }); // bàn phím, VoiceOver
+$('open').addEventListener('click', openGallery);
+$('back').addEventListener('click', closeGallery);
 $('import').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
   const [file] = $('file').files;
@@ -459,6 +728,18 @@ $('file').addEventListener('change', () => {
   if (file) importFile(file);
 });
 $('retake').addEventListener('click', closeReview);
+$('keep').addEventListener('click', () => {
+  const p = shot.photo;
+  p.kept = !p.kept;
+  $('keep').setAttribute('aria-pressed', p.kept);
+  store.updatePhoto(p);
+});
+$('drop').addEventListener('click', () => {
+  const p = shot.photo, list = siblings(p), i = list.indexOf(p), q = list[i + 1] || list[i - 1];
+  commitEdit();
+  removePhotos([p]);
+  if (q) openPhoto(q); else closeReview();
+});
 $('save').addEventListener('click', save);
 $('noticeBtn').addEventListener('click', startCamera);
 
@@ -467,13 +748,29 @@ const compare = on => {
   comparing = on;
   if (reviewing()) drawReview();
 };
-$('view').addEventListener('pointerdown', () => compare(true));
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('view').addEventListener(ev, () => compare(false));
+// Giữ vào ảnh để xem bản gốc, vuốt ngang để sang tấm khác.
+let touch = null;
+$('view').addEventListener('pointerdown', e => {
+  touch = { x: e.clientX, y: e.clientY, timer: setTimeout(() => compare(true), 200) };
+});
+$('view').addEventListener('pointermove', e => {
+  if (touch && !comparing && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 12) clearTimeout(touch.timer);
+});
+const endTouch = e => {
+  if (!touch) return;
+  clearTimeout(touch.timer);
+  const dx = e.clientX - touch.x;
+  if (e.type === 'pointerup' && !comparing && reviewing() && Math.abs(dx) > 45) step(dx < 0 ? 1 : -1);
+  touch = null;
+  compare(false);
+};
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, endTouch);
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelled = true; if (!reviewing()) stopCamera(); } else if (!reviewing()) startCamera();
+  if (document.hidden) { cancelled = true; release(); stopCamera(); } else if (app.dataset.mode === 'live') startCamera();
 });
+addEventListener('pagehide', emptyTrash);
 new ResizeObserver(layoutView).observe($('finder'));
 
 // ---------- Khởi động ----------
@@ -481,12 +778,25 @@ buildTabs();
 buildStrip();
 refresh();
 document.fonts?.load('700 20px DSEG').catch(() => {});
+store.openStore().then(async () => {
+  showLatest();
+  // Tấm nào bị tắt app giữa chừng, chưa có ảnh nhỏ, thì làm bù.
+  for (const p of store.photos.filter(q => q.stored && !q.thumb)) {
+    const s = await loadPhoto(p);
+    p.sharp = sharpness(s.src, s.w, s.h);
+    await makeThumb(p, s.src);
+    store.updatePhoto(p);
+    showLatest();
+    if (app.dataset.mode === 'gallery') drawGallery();
+  }
+}).catch(console.error);
+navigator.storage?.persist?.().catch(() => {});
 if (live && work) {
   startCamera();
   loop();
   // Tính sẵn bảng màu, mỗi lần một filter, để lúc đổi nhóm không bị khựng.
-  const queue = [...FILTERS.values()];
-  const warm = () => { work.lut(queue.shift()); if (queue.length) setTimeout(warm, 60); };
+  const todo = [...FILTERS.values()];
+  const warm = () => { work.lut(todo.shift()); if (todo.length) setTimeout(warm, 60); };
   setTimeout(warm, 600);
 } else {
   notice('Máy này chưa hỗ trợ xử lý filter. Hãy cập nhật iOS lên bản mới hơn (từ iOS 15).');

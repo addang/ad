@@ -1,6 +1,6 @@
 // Có mạng thì lấy bản mới nhất, mất mạng thì dùng bản đã lưu.
-const CACHE = 'may-film-v7';
-const FILES = ['./', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/compose.js', 'js/filters.js', 'js/lenses.js', 'js/lut.js', 'js/store.js', 'js/gallery.js', 'js/cull.js', 'js/cameras.js', 'js/dock.js', 'js/install.js', 'js/renderer.js',
+const CACHE = 'may-film-v8';
+const FILES = ['./', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/compose.js', 'js/filters.js', 'js/lenses.js', 'js/lut.js', 'js/store.js', 'js/gallery.js', 'js/cull.js', 'js/cameras.js', 'js/install.js', 'js/renderer.js',
   'fonts/barlow-latin.woff2', 'fonts/barlow-vietnamese.woff2', 'fonts/dseg7.woff2', 'icons/180.png', 'icons/192.png'];
 
 self.addEventListener('install', e => {

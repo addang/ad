@@ -5,8 +5,7 @@ import { LENSES } from './lenses.js';
 import * as store from './store.js';
 import { latestSession, renderGallery } from './gallery.js';
 import { createCull } from './cull.js';
-import { cameraIcon, monoCameraIcon } from './cameras.js';
-import { createDock } from './dock.js';
+import { cameraIcon } from './cameras.js';
 import { askInstall } from './install.js';
 
 const $ = id => document.getElementById(id);
@@ -138,7 +137,7 @@ function camera() {
 }
 
 // ---------- Khung ngắm ----------
-// Tỉ lệ 9:16: khung ngắm tràn màn hình, hai thanh trên dưới trong suốt, filter nằm trong dock bên phải.
+// Tỉ lệ 9:16: khung ngắm tràn màn hình, hai thanh trên dưới trong suốt, filter và nhóm filter là hai dock bên phải.
 const cramped = matchMedia('(orientation: landscape) and (max-height: 560px)');
 const isFull = () => state.ratio === '9:16' && !reviewing() && !cramped.matches;
 
@@ -151,7 +150,10 @@ function layoutFull() {
   view.style.height = `${h}px`;
   view.style.top = `${spare > 0 ? Math.min(bar, spare) : spare / 2}px`;
   $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
-  dock.layout(bar + 8, document.querySelector('.body').getBoundingClientRect().top - box.top - 4);
+  // Hai dock nằm sát trên thanh dưới cho vừa tầm ngón cái, tự thu lại khi thiếu chỗ.
+  const room = document.querySelector('.body').getBoundingClientRect().top - box.top - 10;
+  $('docks').style.bottom = `${box.height - room}px`;
+  $('docks').style.setProperty('--row', `${Math.min(36, (room - bar - 8 - 28) / 12)}px`);
 }
 
 function layoutView() {
@@ -668,25 +670,40 @@ function slideIn(elements, direction) {
   }
 }
 
-// Dock: filter của nhóm đang chọn ở trên, các nhóm ở dưới. Lướt tới đâu xem thử filter tới đó.
-const dock = createDock($('dock'), {
-  slide: it => { if (!it.group) { state.filter = it.id; refresh(); } },
-  pick: it => {
-    if (it.group) selectTab(it.id === 'adjust' && panel === 'adjust' ? state.tab : it.id);
-  },
-});
+// Dock của khung 9:16. Mục đang chọn to hơn và có dấu vàng.
 let dockTab = null;
+$('dockGroups').innerHTML = [...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }]
+  .map(c => `<button type="button" data-id="${c.id}" aria-label="${c.name}">${svg(ICONS[c.id])}</button>`).join('');
+$('dockGroups').addEventListener('click', e => {
+  const id = e.target.closest('button')?.dataset.id;
+  if (id) selectTab(id === 'adjust' && panel === 'adjust' ? state.tab : id);
+});
 function refreshDock() {
   if (!app.classList.contains('full')) return;
   if (dockTab !== state.tab) {
     dockTab = state.tab;
-    dock.set([
-      ...[{ id: '', name: 'Gốc' }, ...CATEGORIES.find(c => c.id === state.tab).filters].map(f => ({ id: f.id, name: f.name, icon: monoCameraIcon(f.id) })),
-      ...[...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }].map((c, i) => ({ id: c.id, name: c.name, icon: svg(ICONS[c.id]), group: true, divider: !i })),
-    ]);
+    $('dockFilters').innerHTML = [{ id: '', name: 'Gốc' }, ...CATEGORIES.find(c => c.id === state.tab).filters]
+      .map(f => `<button type="button" data-id="${f.id}" data-name="${f.name}">${f.name}</button>`).join('');
   }
-  dock.select(it => (it.group ? it.id === (panel === 'adjust' ? panel : state.tab) : it.id === state.filter));
+  for (const b of $('dockFilters').children) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
+  for (const b of $('dockGroups').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'adjust' ? panel : state.tab));
 }
+// Chạm hoặc lướt ngón tay dọc danh sách: tới tên nào dùng filter đó.
+const slideFilter = e => {
+  const list = [...$('dockFilters').children], r = list[0].getBoundingClientRect();
+  const id = list[Math.min(list.length - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height)))].dataset.id;
+  if (id !== state.filter) { state.filter = id; refresh(); }
+};
+$('dockFilters').addEventListener('pointerdown', e => {
+  if (e.button || !e.isPrimary) return;
+  $('dockFilters').setPointerCapture(e.pointerId);
+  slideFilter(e);
+});
+$('dockFilters').addEventListener('pointermove', e => { if ($('dockFilters').hasPointerCapture(e.pointerId)) slideFilter(e); });
+$('dockFilters').addEventListener('click', e => { // bàn phím, VoiceOver
+  const b = !e.detail && e.target.closest('button');
+  if (b) { state.filter = b.dataset.id; refresh(); }
+});
 
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
 

@@ -83,18 +83,6 @@ const CAMERAS = {
     + dot(39, 29, 12, CREAM) + dot(39, 29, 4, DARK) + box(57, 16, 10, 7, 2, YELLOW) + dot(62, 37, 3.6, RED)],
 };
 
-// Bản một màu, nền trong suốt: nét và mảng tối hiện ra theo màu chữ, mảng sáng thì trong suốt.
-const tone = hex => {
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const l = r * 0.3 + g * 0.59 + b * 0.11;
-  return l < 0.27 ? '#ffffff' : l < 0.62 ? '#5c5c5c' : '#000000';
-};
-export function monoCameraIcon(id) {
-  const [, drawing] = CAMERAS[id] || CAMERAS[''];
-  const shapes = drawing.replace(/#fff(?=")/g, '#000000').replace(/#[0-9a-f]{6}/g, h => tone(h));
-  return `<svg viewBox="-2 -1 104 81" aria-hidden="true"><mask id="mono-${id}" maskUnits="userSpaceOnUse" x="-2" y="-1" width="104" height="81"><g stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${shapes}</g></mask><rect x="-2" y="-1" width="104" height="81" fill="currentColor" stroke="none" mask="url(#mono-${id})"/></svg>`;
-}
-
 export function cameraIcon(id) {
   const [background, drawing] = CAMERAS[id] || CAMERAS[''];
   return `<svg class="cam" style="background-color:${background}" viewBox="-2 -1 104 81" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${drawing}</g></svg>`;

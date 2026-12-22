@@ -182,7 +182,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .install .pair button { min-height: 48px; padding-inline: 6px; }
 
 /* Khung 9:16: camera tràn màn hình, mọi nút là một màu trắng nằm đè lên hình */
-#flipTop, .dock { display: none; }
+#flipTop, .docks { display: none; }
 .full .finder { grid-area: 1 / 1 / -1 / -1; background: #000; place-items: start center; }
 .full .plate { grid-area: 1 / 1; color: #fff; background: linear-gradient(#0009, #0004); border: 0; box-shadow: none; }
 .full .brand { display: none; }
@@ -202,15 +202,16 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .full .glass [aria-pressed=true] { border-color: #fff; background: #fff3; }
 .full .notice { padding: 90px 28px 130px; }
 
-.full .dock { display: block; position: absolute; inset: 0 0 0 auto; width: 66px; touch-action: none; pointer-events: none; }
-.full .finder:has(.notice:not([hidden])) .dock { display: none; }
-.dock > i { position: absolute; top: 0; right: 5px; width: calc(var(--rest) + 8px); border-radius: 16px; background: #0005; pointer-events: auto; }
-/* Vùng chạm rộng hơn phần nhìn thấy */
-.dock > i::before { content: ''; position: absolute; inset: 0 -5px 0 -14px; }
-.dock button { position: absolute; top: 0; right: 9px; width: var(--size); height: var(--size); display: grid; place-items: center; transform-origin: 100% 0; color: #fff; opacity: .82; pointer-events: none; }
-.dock button[aria-pressed=true] { opacity: 1; }
-.dock button::after { content: ''; position: absolute; right: -5px; top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: 0; }
-.dock button[aria-pressed=true]::after { opacity: 1; }
-.dock svg { width: 84%; height: 84%; filter: drop-shadow(0 0 2px #000a); }
-.dock svg:not(:has(mask)) { width: 68%; height: 68%; }
-.dock b { position: absolute; top: 0; right: calc(var(--size) + 20px); padding: 6px 13px; border-radius: 15px; background: #0009; color: #fff; font-size: 17px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.full .docks { display: grid; gap: 12px; justify-items: end; position: absolute; right: 5px; }
+.full .finder:has(.notice:not([hidden])) .docks { display: none; }
+.dock { padding: 4px 0; border-radius: 15px; background: #0005; }
+.dock button { position: relative; display: grid; place-items: center; width: 46px; height: calc(var(--row) * 1.2); color: #fffc; }
+.dock svg { width: 23px; height: 23px; }
+.dock [aria-pressed=true] { color: #fff; }
+.dock [aria-pressed=true] svg { width: 32px; height: 32px; }
+.dock [aria-pressed=true]::before { content: ''; position: absolute; right: 3px; top: calc(50% - 8px); width: 3px; height: 16px; border-radius: 2px; background: var(--amber); }
+.names { touch-action: none; }
+.names button { width: 100%; height: var(--row); padding: 0 13px 0 11px; align-content: center; justify-items: end; font-size: 13px; line-height: 1; white-space: nowrap; text-shadow: 0 0 3px #000a; }
+.names [aria-pressed=true] { font-size: 17px; }
+/* Giữ sẵn bề rộng của chữ lúc to, để dock không co giãn khi đổi filter */
+.names button::after { content: attr(data-name) / ''; height: 0; overflow: hidden; visibility: hidden; font-size: 17px; }

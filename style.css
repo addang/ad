@@ -56,7 +56,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .body { display: flex; flex-direction: column; padding-top: 9px; border-top: 3px solid var(--chrome-lo);
   background: radial-gradient(#ffffff0d 1px, #0000 1.4px) 0 0/5px 5px, radial-gradient(#0004 1px, #0000 1.4px) 2px 3px/5px 5px, var(--leather); }
 .drawer { position: relative; flex: none; height: 98px; padding-bottom: 8px; overflow: hidden; }
-.ghost { position: absolute; inset: 0 0 8px; height: auto !important; pointer-events: none; }
 
 /* Đế máy mạ crôm, cùng chất liệu với nắp trên */
 .base { flex: 1; color: var(--ink); background: var(--metal); border-top: 1px solid #fff; box-shadow: 0 -2px 0 #0006;

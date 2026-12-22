@@ -349,9 +349,12 @@ function buildTabs() {
 
 function buildStrip() {
   const cat = CATEGORIES.find(c => c.id === state.tab);
-  $('strip').innerHTML = [{ id: '', name: 'Gốc' }, ...cat.filters]
-    .map(f => `<button type="button" class="film" data-id="${f.id}"><canvas width="136" height="128"></canvas><span>${f.name}</span></button>`).join('');
-  $('strip').scrollLeft = 0;
+  const strip = $('strip'), tile = f => `<button type="button" class="film" data-id="${f.id}"><canvas width="136" height="128"></canvas><span>${f.name}</span></button>`;
+  // Giữ nguyên ô "Gốc", chỉ thay các ô filter.
+  if (!strip.firstElementChild) strip.innerHTML = tile({ id: '', name: 'Gốc' });
+  while (strip.children.length > 1) strip.lastElementChild.remove();
+  strip.insertAdjacentHTML('beforeend', cat.filters.map(tile).join(''));
+  strip.scrollLeft = 0;
   drawThumbs();
 }
 
@@ -389,39 +392,13 @@ function refresh() {
   if (reviewing()) { drawReview(); prepareExport(); } else layoutView();
 }
 
-// Cuộn phim: dải cũ trượt ra, dải mới trượt vào theo hướng của nút vừa bấm.
-let ghost = null;
-function windFilm(direction, change) {
-  const drawer = $('drawer');
-  ghost?.remove();
-  ghost = null;
-  if (!direction || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
-  const old = adjusting ? $('sliders') : $('strip'), copy = old.cloneNode(true), scroll = old.scrollLeft;
-  const canvases = old.querySelectorAll('canvas');
-  copy.querySelectorAll('canvas').forEach((c, i) => c.getContext('2d').drawImage(canvases[i], 0, 0));
-  for (const e of [copy, ...copy.querySelectorAll('[id]')]) e.removeAttribute('id');
-  copy.classList.add('ghost');
-  copy.setAttribute('aria-hidden', 'true');
-  copy.inert = true;
-  change();
-  drawer.append(copy);
-  copy.scrollLeft = scroll;
-  ghost = copy;
-
-  const w = drawer.clientWidth * direction;
-  copy.animate([{ transform: 'none' }, { transform: `translateX(${-w}px)` }],
-    { duration: 240, easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' })
-    .finished.then(() => { copy.remove(); if (ghost === copy) ghost = null; }, () => {});
-  const now = adjusting ? $('sliders') : $('strip'), items = [...now.children];
-  if (direction < 0) items.reverse();
-  items.forEach((el, i) => {
-    for (const a of el.getAnimations()) a.cancel();
-    el.animate([
-      { transform: `translateX(${w}px)`, filter: 'blur(3px) brightness(1.8)' },
-      { transform: `translateX(${-7 * direction}px)`, filter: 'none', offset: 0.78 },
-      { transform: 'none', filter: 'none' },
-    ], { duration: 460, delay: 170 + i * 35, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards' });
-  });
+// Đổi nhóm filter: các ô mới lướt nhẹ vào cùng lúc. Ô "Gốc" luôn đứng yên.
+function slideIn(elements, direction) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of elements) {
+    el.animate([{ transform: `translateX(${28 * direction}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: 240, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+  }
 }
 
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
@@ -431,12 +408,14 @@ $('tabs').addEventListener('click', e => {
   if (!id) return;
   const order = [...$('tabs').children].map(b => b.dataset.id);
   const from = order.indexOf(adjusting ? 'adjust' : state.tab), to = order.indexOf(id);
-  windFilm(Math.sign(to - from), () => {
-    if (to === from) return;
-    adjusting = id === 'adjust';
-    if (!adjusting) { state.tab = id; buildStrip(); }
-    refresh();
-  });
+  if (to === from) return;
+  const wasAdjusting = adjusting;
+  adjusting = id === 'adjust';
+  if (!adjusting) { state.tab = id; buildStrip(); }
+  refresh();
+  const direction = Math.sign(to - from);
+  if (adjusting || wasAdjusting) slideIn([adjusting ? $('sliders') : $('strip')], direction);
+  else slideIn([...$('strip').children].slice(1), direction);
 });
 $('strip').addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -496,6 +475,10 @@ document.fonts?.load('700 20px DSEG').catch(() => {});
 if (live && work) {
   startCamera();
   loop();
+  // Tính sẵn bảng màu, mỗi lần một filter, để lúc đổi nhóm không bị khựng.
+  const queue = [...FILTERS.values()];
+  const warm = () => { work.lut(queue.shift()); if (queue.length) setTimeout(warm, 60); };
+  setTimeout(warm, 600);
 } else {
   notice('Máy này chưa hỗ trợ xử lý filter. Hãy cập nhật iOS lên bản mới hơn (từ iOS 15).');
 }

@@ -21,7 +21,7 @@
     <button class="dial" id="ratio" type="button"><span class="cap" id="ratioV">3:4</span><span class="eng">Tỉ lệ</span></button>
     <button class="dial" id="timer" type="button"><span class="cap" id="timerV">0s</span><span class="eng">Hẹn giờ</span></button>
     <div class="brand" aria-hidden="true"><i class="lens"></i></div>
-    <button class="dial" id="frame" type="button"><span class="cap" id="frameV"></span><span class="eng">Khung</span></button>
+    <button class="dial" id="lens" type="button" aria-expanded="false" aria-controls="lensPanel"><span class="cap" id="lensV"></span><span class="eng">Kính lọc</span></button>
     <button class="dial" id="date" type="button" aria-pressed="false"><span class="cap date">'26</span><span class="eng">Ngày</span></button>
   </header>
 
@@ -31,7 +31,6 @@
       <canvas id="review" hidden></canvas>
       <span class="stamp" id="stamp" hidden></span>
       <div class="count" id="count" hidden></div>
-      <div class="shots" id="shots" hidden></div>
       <div class="flash" id="flash"></div>
     </div>
     <div class="notice" id="notice" hidden>
@@ -44,6 +43,10 @@
   <section class="body">
     <div class="drawer" id="drawer">
       <div class="strip" id="strip" role="group" aria-label="Chọn filter"></div>
+      <div class="lenses" id="lensPanel" hidden>
+        <div class="glass" id="glass" role="group" aria-label="Chọn kính lọc"></div>
+        <label class="level"><span id="lensName"></span><input type="range" id="lensLevel" min="0" max="100"><output></output></label>
+      </div>
       <div class="sliders" id="sliders" hidden>
         <label><span>Filter</span><input type="range" id="strength" min="0" max="100"><output></output></label>
         <label><span>Mịn da</span><input type="range" id="smoothing" min="0" max="100"><output></output></label>

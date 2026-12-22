@@ -1,6 +1,7 @@
 import { CATEGORIES, FILTERS } from './filters.js';
 import { Renderer } from './renderer.js';
-import { compose, dateText, FRAMES, RATIOS, STAMP_SCALE } from './compose.js';
+import { compose, dateText, RATIOS, STAMP_SCALE } from './compose.js';
+import { LENSES } from './lenses.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -13,20 +14,17 @@ const ICONS = {
   vintage: '<rect x="3" y="4" width="18" height="17" rx="2"/><circle cx="12" cy="11" r="4"/><path d="M3 17h18M17.500 7h.1M7 19h10"/>',
   adjust: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
-const FRAME_ICONS = {
-  none: '<rect x="4" y="4" width="16" height="16"/>',
-  polaroid: '<rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="9"/>',
-  strip: '<rect x="7" y="2" width="10" height="20"/><path d="M7 7h10M7 12h10M7 17h10"/>',
-  grid: '<rect x="4" y="4" width="16" height="16"/><path d="M12 4v16M4 12h16"/>',
-};
+const LENS_ICON = '<circle cx="12" cy="12" r="9"/><path d="M7.500 11a5 5 0 0 1 3.500-3.500"/>';
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
 // ---------- Cài đặt, nhớ giữa các lần mở ----------
 const KEY = 'may-film';
 const DEFAULTS = {
-  filter: 'portra', tab: 'film', ratio: '3:4', timer: 0, frame: 'none', date: false,
+  filter: 'portra', tab: 'film', ratio: '3:4', timer: 0, lens: 'none', date: false,
   facing: 'user', strength: 85, smoothing: 30, grain: 40,
 };
+// Mỗi kính lọc nhớ mức kéo riêng.
+for (const l of LENSES) if (l.level) DEFAULTS[`lens-${l.id}`] = l.level;
 const state = { ...DEFAULTS };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -35,12 +33,13 @@ try {
 if (state.filter && !FILTERS.has(state.filter)) state.filter = DEFAULTS.filter;
 if (!CATEGORIES.some(c => c.id === state.tab)) state.tab = 'film';
 if (!RATIOS[state.ratio]) state.ratio = '3:4';
-if (!FRAMES[state.frame]) state.frame = 'none';
+if (!LENSES.some(l => l.id === state.lens)) state.lens = 'none';
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* chế độ riêng tư */ } };
 
-let adjusting = false, comparing = false, busy = false, cancelled = false;
+let panel = 'strip'; // 'strip' | 'adjust' | 'lens'
+let comparing = false, busy = false, cancelled = false;
 let ratioBefore = null;
-let shots = [];        // ảnh đang xem lại: { src, w, h, mirror, date }
+let shot = null;       // ảnh đang xem lại: { src, w, h, mirror, date }
 let stream = null, cameraRequest = 0;
 const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 video.setAttribute('playsinline', '');
@@ -54,12 +53,13 @@ try {
 }
 
 const reviewing = () => app.dataset.mode === 'review';
-const ratioOf = () => FRAMES[state.frame].ratio || RATIOS[state.ratio];
 const look = () => ({
   filter: comparing ? null : FILTERS.get(state.filter) || null,
   strength: state.strength / 100,
   smoothing: comparing ? 0 : state.smoothing / 100,
   grain: comparing ? 0 : state.grain / 100,
+  lens: comparing ? 'none' : state.lens,
+  lensLevel: (state[`lens-${state.lens}`] || 0) / 100,
 });
 
 let toastTimer;
@@ -119,7 +119,7 @@ async function startCamera() {
 // ---------- Khung ngắm ----------
 function layoutView() {
   const box = $('finder').getBoundingClientRect(), view = $('view');
-  const c = $('review'), r = reviewing() ? c.width / c.height : ratioOf();
+  const c = $('review'), r = reviewing() ? c.width / c.height : RATIOS[state.ratio];
   const gap = reviewing() ? 16 : 0;
   const w = Math.max(1, Math.min(box.width - gap, (box.height - gap) * r));
   view.style.width = `${w}px`;
@@ -132,8 +132,8 @@ thumbSource.width = 136; thumbSource.height = 128;
 let thumbsAt = 0;
 
 function drawThumbs() {
-  if (!work || adjusting) return;
-  const s = reviewing() ? shots[0] : { src: video, w: video.videoWidth, h: video.videoHeight, mirror: state.facing === 'user' };
+  if (!work || panel !== 'strip') return;
+  const s = reviewing() ? shot : { src: video, w: video.videoWidth, h: video.videoHeight, mirror: state.facing === 'user' };
   if (!s?.w) return;
   thumbsAt = performance.now();
   const { width: tw, height: th } = thumbSource, k = Math.max(tw / s.w, th / s.h);
@@ -149,7 +149,7 @@ function drawThumbs() {
 function loop() {
   requestAnimationFrame(loop);
   if (reviewing() || !live || !video.videoWidth || video.readyState < 2) return;
-  const r = ratioOf(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const r = RATIOS[state.ratio], dpr = Math.min(devicePixelRatio || 1, 2);
   const w = Math.min(1080, Math.round($('view').clientWidth * dpr));
   if (w < 2) return;
   const h = Math.round(w / r);
@@ -181,26 +181,22 @@ async function shoot() {
   $('shutter').classList.add('busy');
   $('shutter').setAttribute('aria-label', 'Dừng');
   lockControls();
-  const total = FRAMES[state.frame].count, taken = [];
+  let taken = null;
   try {
-    while (taken.length < total && !cancelled) {
-      if (total > 1) { $('shots').hidden = false; $('shots').textContent = `${taken.length + 1}/${total}`; }
-      await countdown(state.timer || (total > 1 ? 3 : 0));
-      if (cancelled || !stream) break;
-      taken.push(grab());
+    await countdown(state.timer);
+    if (!cancelled && stream) {
+      taken = grab();
       $('flash').classList.remove('go');
       void $('flash').offsetWidth;
       $('flash').classList.add('go');
-      if (total > 1) await sleep(500);
     }
   } finally {
     busy = false;
-    $('shots').hidden = true;
     $('shutter').classList.remove('busy');
     $('shutter').setAttribute('aria-label', 'Chụp');
     lockControls();
   }
-  if (taken.length === total) openReview(taken);
+  if (taken) openReview(taken);
 }
 
 // ---------- Ảnh có sẵn ----------
@@ -220,15 +216,12 @@ async function loadFile(file) {
   }
 }
 
-async function importFiles(files) {
-  const need = FRAMES[state.frame].count;
-  if (files.length < need) { toast(`Khung này cần chọn ${need} ảnh`, 3000); return; }
+async function importFile(file) {
   toast('Đang mở ảnh…');
   try {
-    const loaded = [];
-    for (const f of files.slice(0, need)) loaded.push(await loadFile(f));
+    const loaded = await loadFile(file);
     // Ảnh ngang mở bằng khung ngang; quay lại camera thì trả về tỉ lệ cũ.
-    if (need === 1 && loaded[0].w > loaded[0].h && RATIOS[state.ratio] < 1) {
+    if (loaded.w > loaded.h && RATIOS[state.ratio] < 1) {
       ratioBefore = state.ratio;
       state.ratio = '4:3';
     }
@@ -243,7 +236,7 @@ async function importFiles(files) {
 let exportJob = null, exportTimer, reviewQueued = false;
 
 function exportOptions(maxSide) {
-  return { frame: state.frame, ratio: RATIOS[state.ratio], date: state.date, maxSide };
+  return { ratio: RATIOS[state.ratio], date: state.date, maxSide };
 }
 
 function makeFile() {
@@ -251,7 +244,7 @@ function makeFile() {
     const d = new Date(), n = v => String(v).padStart(2, '0');
     const name = `mayfilm-${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}.jpg`;
     comparing = false;
-    compose(work, shots, look(), exportOptions(4096)).toBlob(
+    compose(work, shot, look(), exportOptions(4096)).toBlob(
       b => (b ? resolve(new File([b], name, { type: 'image/jpeg' })) : reject(new Error('toBlob'))), 'image/jpeg', 0.94);
   });
 }
@@ -279,7 +272,7 @@ function drawReview() {
     reviewQueued = false;
     if (!reviewing()) return;
     try {
-      const c = compose(work, shots, look(), exportOptions(1280)), v = $('review');
+      const c = compose(work, shot, look(), exportOptions(1280)), v = $('review');
       v.width = c.width; v.height = c.height;
       v.getContext('2d').drawImage(c, 0, 0);
       layoutView();
@@ -290,9 +283,9 @@ function drawReview() {
   });
 }
 
-function openReview(list) {
+function openReview(next) {
   if (!work) return;
-  shots = list;
+  shot = next;
   app.dataset.mode = 'review';
   $('live').hidden = true;
   $('review').hidden = false;
@@ -305,7 +298,7 @@ function openReview(list) {
 function closeReview() {
   clearTimeout(exportTimer);
   exportJob = null;
-  shots = [];
+  shot = null;
   comparing = false;
   if (ratioBefore) { state.ratio = ratioBefore; ratioBefore = null; }
   app.dataset.mode = 'live';
@@ -355,33 +348,36 @@ function buildStrip() {
   while (strip.children.length > 1) strip.lastElementChild.remove();
   strip.insertAdjacentHTML('beforeend', cat.filters.map(tile).join(''));
   strip.scrollLeft = 0;
-  drawThumbs();
 }
 
 function lockControls() {
-  const multi = reviewing() && FRAMES[state.frame].count > 1;
-  $('ratio').disabled = busy || !!FRAMES[state.frame].ratio;
+  $('ratio').disabled = busy;
   $('timer').disabled = busy || reviewing();
-  $('frame').disabled = busy || multi;
   $('import').disabled = $('flip').disabled = busy;
 }
 
 function refresh() {
-  const fr = FRAMES[state.frame];
-  $('ratioV').textContent = Object.keys(RATIOS).find(k => RATIOS[k] === ratioOf());
+  const lens = LENSES.find(l => l.id === state.lens), level = state[`lens-${lens.id}`];
+  $('ratioV').textContent = state.ratio;
   $('timerV').textContent = `${state.timer}s`;
   $('timer').classList.toggle('on', state.timer > 0);
-  $('frameV').innerHTML = svg(FRAME_ICONS[state.frame]);
-  $('frame').classList.toggle('on', state.frame !== 'none');
-  $('frame').setAttribute('aria-label', `Khung: ${fr.name}`);
+  $('lensV').innerHTML = level ? lens.code : svg(LENS_ICON);
+  $('lens').classList.toggle('on', !!level);
+  $('lens').setAttribute('aria-expanded', panel === 'lens');
+  $('lens').setAttribute('aria-label', `Kính lọc: ${lens.name}`);
+  for (const b of $('glass').children) b.setAttribute('aria-pressed', b.dataset.id === state.lens);
+  $('lensName').textContent = lens.name;
+  $('lensLevel').disabled = lens.id === 'none';
+  $('lensLevel').value = level || 0;
+  $('lensLevel').nextElementSibling.textContent = level ?? '';
   $('date').classList.toggle('on', state.date);
   $('date').setAttribute('aria-pressed', state.date);
-  $('stamp').hidden = !state.date || reviewing() || fr.count > 1;
+  $('stamp').hidden = !state.date || reviewing();
   $('stamp').textContent = dateText(new Date());
-  $('file').multiple = fr.count > 1;
-  $('strip').hidden = adjusting;
-  $('sliders').hidden = !adjusting;
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', adjusting ? b.dataset.id === 'adjust' : b.dataset.id === state.tab);
+  $('strip').hidden = panel !== 'strip';
+  $('sliders').hidden = panel !== 'adjust';
+  $('lensPanel').hidden = panel !== 'lens';
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'strip' ? state.tab : panel));
   for (const b of $('strip').children) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
   for (const k of ['strength', 'smoothing', 'grain']) {
     $(k).value = state[k];
@@ -403,20 +399,40 @@ function slideIn(elements, direction) {
 
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
 
+const PANELS = { strip: 'strip', adjust: 'sliders', lens: 'lensPanel' };
+function openPanel(name, direction) {
+  if (panel === name) return;
+  panel = name;
+  refresh();
+  if (name === 'strip') drawThumbs();
+  slideIn([$(PANELS[name])], direction);
+}
+
 $('tabs').addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.id;
   if (!id) return;
-  const order = [...$('tabs').children].map(b => b.dataset.id);
-  const from = order.indexOf(adjusting ? 'adjust' : state.tab), to = order.indexOf(id);
-  if (to === from) return;
-  const wasAdjusting = adjusting;
-  adjusting = id === 'adjust';
-  if (!adjusting) { state.tab = id; buildStrip(); }
+  if (id === 'adjust') { openPanel('adjust', 1); return; }
+  const order = CATEGORIES.map(c => c.id), direction = Math.sign(order.indexOf(id) - order.indexOf(state.tab));
+  const wasStrip = panel === 'strip';
+  if (direction) { state.tab = id; buildStrip(); }
+  if (!wasStrip) { openPanel('strip', -1); return; }
+  if (!direction) return;
+  drawThumbs();
   refresh();
-  const direction = Math.sign(to - from);
-  if (adjusting || wasAdjusting) slideIn([adjusting ? $('sliders') : $('strip')], direction);
-  else slideIn([...$('strip').children].slice(1), direction);
+  slideIn([...$('strip').children].slice(1), direction);
 });
+$('lens').addEventListener('click', () => (panel === 'lens' ? openPanel('strip', -1) : openPanel('lens', 1)));
+$('glass').innerHTML = LENSES.map(l => `<button type="button" data-id="${l.id}"><b>${l.code}</b>${l.level ? `<span>${l.name}</span>` : ''}</button>`).join('');
+$('glass').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.lens = b.dataset.id;
+  // Mức đang ở 0 thì chọn lại sẽ không thấy gì, nên trả về mặc định.
+  const key = `lens-${state.lens}`;
+  if (state[key] === 0) state[key] = DEFAULTS[key];
+  refresh();
+});
+$('lensLevel').addEventListener('input', () => { state[`lens-${state.lens}`] = +$('lensLevel').value; refresh(); });
 $('strip').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -430,13 +446,6 @@ for (const k of ['strength', 'smoothing', 'grain']) {
 $('ratio').addEventListener('click', () => { ratioBefore = null; state.ratio = next(Object.keys(RATIOS), state.ratio); refresh(); });
 $('timer').addEventListener('click', () => { state.timer = next([0, 3, 10], state.timer); refresh(); });
 $('date').addEventListener('click', () => { state.date = !state.date; refresh(); });
-$('frame').addEventListener('click', () => {
-  // Đang xem một ảnh thì chỉ đổi giữa các khung một ảnh.
-  const options = Object.keys(FRAMES).filter(k => !reviewing() || FRAMES[k].count === shots.length);
-  state.frame = next(options, state.frame);
-  refresh();
-  toast(FRAMES[state.frame].name + (FRAMES[state.frame].count > 1 ? ': tự chụp 4 kiểu' : ''));
-});
 $('flip').addEventListener('click', () => {
   state.facing = state.facing === 'user' ? 'environment' : 'user';
   refresh();
@@ -445,9 +454,9 @@ $('flip').addEventListener('click', () => {
 $('shutter').addEventListener('click', shoot);
 $('import').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
-  const files = [...$('file').files];
+  const [file] = $('file').files;
   $('file').value = '';
-  if (files.length) importFiles(files);
+  if (file) importFile(file);
 });
 $('retake').addEventListener('click', closeReview);
 $('save').addEventListener('click', save);

@@ -17,6 +17,12 @@ Web app chụp ảnh có filter cho iPhone. Không cần App Store. Ảnh chỉ 
 Thông số lấy từ [EmulsionPresets](https://github.com/peva3/EmulsionPresets) (MIT). `js/lut.js` mô phỏng gần đúng cách
 Lightroom áp các thông số đó, nên màu không giống Lightroom tuyệt đối. Muốn chỉnh filter thì sửa `js/filters.js`.
 
+## Kính lọc
+
+Nút "Kính lọc" mô phỏng kính gắn trước ống kính, mỗi loại có mức kéo riêng: CPL (trời xanh hơn), ND (giảm sáng),
+GND (tối dần phía trời), Mist (mờ ảo), Macro (phóng to, nhoè rìa), Star (tia sao quanh đèn). Đây là hiệu ứng phần mềm,
+nên CPL không xoá được phản chiếu thật và ND không cứu được vùng đã cháy sáng. Mã nằm trong `js/renderer.js`.
+
 ## Chạy thử
 
 Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`. Camera chỉ hoạt động trên HTTPS hoặc localhost.

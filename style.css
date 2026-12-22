@@ -29,6 +29,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .cap { width: 42px; height: 30px; display: grid; place-items: center; border-radius: 15px; font-size: 16px;
   background: linear-gradient(#f8f6f1, #bdbcb7); border: 1px solid #7d7c77; box-shadow: inset 0 1px #fff, 0 1px 2px #0005; }
 .cap svg { width: 20px; height: 20px; }
+#lensV { font-size: 14px; }
 .dial:active .cap { transform: translateY(1px); box-shadow: inset 0 1px 3px #0005; }
 .dial.on .cap { background: #33312c; color: var(--amber); border-color: #1a1916; box-shadow: inset 0 1px 3px #000; }
 .dial:disabled { opacity: .45; }
@@ -43,7 +44,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .view canvas { display: block; width: 100%; height: 100%; }
 .stamp { position: absolute; right: 6%; bottom: 5%; font: 700 1em DSEG, monospace; color: #ff8a3c; text-shadow: 0 0 .35em #ff5a1f; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 130px; text-shadow: 0 2px 18px #000a; pointer-events: none; }
-.shots { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 14px; background: #000a; font-size: 17px; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .flash.go { animation: flash .35s ease-out; }
 @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
@@ -68,8 +68,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .film[aria-pressed=true] { color: var(--amber); }
 .film[aria-pressed=true] canvas { border-color: var(--amber); }
 .sliders { height: 100%; padding: 0 18px; display: grid; align-content: space-evenly; }
-.sliders label { display: grid; grid-template-columns: 58px 1fr 34px; gap: 10px; align-items: center; }
-.sliders output { text-align: right; color: var(--amber); }
+.sliders label, .level { display: grid; grid-template-columns: 62px 1fr 34px; gap: 10px; align-items: center; }
+.sliders output, .level output { text-align: right; color: var(--amber); }
+.lenses { height: 100%; display: grid; grid-template-rows: 50px 1fr; }
+.glass { display: flex; gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+.glass::-webkit-scrollbar { display: none; }
+.glass button { flex: 1 0 auto; min-width: 44px; padding: 0 3px; height: 48px; display: grid; align-content: center; gap: 2px; border-radius: 8px; border: 1px solid #0007; background: #0005; color: var(--muted); font-size: 13px; }
+.glass b { font-size: 16px; font-weight: 600; color: var(--ivory); }
+.glass [aria-pressed=true], .glass [aria-pressed=true] b { color: var(--amber); }
+.glass [aria-pressed=true] { border-color: var(--amber); background: #0008; }
+.level { padding: 0 18px; }
+.level:has(:disabled) { opacity: .5; }
+.dial[aria-expanded=true] .cap { border-color: var(--red); }
 input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 28px; margin: 0; background: linear-gradient(#0008, #0008) center/100% 4px no-repeat; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(#f8f6f1, #aeada8); border: 1px solid #55544f; box-shadow: 0 1px 3px #0008; }
 

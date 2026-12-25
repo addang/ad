@@ -30,6 +30,11 @@ nên đổi filter sau vẫn được. Các ảnh chụp cách nhau dưới 2 ph
 thư viện để soi lượt chụp gần nhất, đánh dấu các tấm hỏng rồi bấm Chốt. Muốn đưa ảnh vào app Ảnh của
 iPhone thì bấm "Lưu ảnh"; trình duyệt không cho web app tự ghi vào đó. Xóa app khỏi màn hình chính là mất thư viện này.
 
+## Đổi LUT 65³ sang 33³
+
+`lut33.html` là công cụ riêng, đổi hàng loạt file `.cube` 65³ thành 33³ ngay trên trình duyệt: chọn hoặc kéo thả nhiều file,
+rồi tải về một file ZIP. Màu tại các nút 33³ giữ nguyên từng con số của file gốc.
+
 ## Chạy thử
 
 Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`. Camera chỉ hoạt động trên HTTPS hoặc localhost.

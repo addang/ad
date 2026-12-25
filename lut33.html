@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đổi LUT 65³ sang 33³</title>
+<style>
+/* Trang độc lập, không cần file nào khác: tải về mở trực tiếp cũng chạy. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #16261f; color: #f3efe4; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 8px; }
+p { margin: 0 0 20px; color: #b4c0b8; }
+#drop { border: 2px dashed #5c7569; border-radius: 12px; padding: 28px 16px; text-align: center; }
+#drop.over { border-color: #ffb347; background: #1f332c; }
+#drop p { margin: 14px 0 0; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; margin: 4px; border-radius: 8px; border: 1px solid #5c7569;
+  background: none; color: inherit; cursor: pointer; }
+button.main { background: #ffb347; border-color: #ffb347; color: #24231f; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
+#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 20px 0 8px; }
+#status { flex: 1 0 100%; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 8px 0; border-top: 1px solid #2d453b; overflow-wrap: anywhere; }
+li small { display: block; color: #b4c0b8; font-size: 14px; }
+li.bad small { color: #ff9d8f; }
+</style>
+</head>
+<body>
+<main>
+<h1>Đổi LUT 65³ sang 33³</h1>
+<p>Chọn nhiều file .cube cùng lúc. File được xử lý ngay trên máy, không gửi đi đâu.</p>
+<div id="drop">
+  <button class="main" id="pick">Chọn file</button>
+  <button id="pickDir">Chọn thư mục</button>
+  <p>hoặc kéo thả file .cube vào đây</p>
+</div>
+<!-- Không đặt accept: iOS không biết đuôi .cube nên sẽ làm mờ hết file. -->
+<input type="file" id="files" multiple hidden>
+<input type="file" id="dir" webkitdirectory hidden>
+<div id="bar" hidden>
+  <span id="status" role="status"></span>
+  <button id="clear">Xóa danh sách</button>
+  <button class="main" id="save">Tải về</button>
+</div>
+<ul id="list"></ul>
+</main>
+<script>
+'use strict';
+const FROM = 65, TO = 33;
+
+// 65 = 2×32 + 1, nên các nút của lưới 33 trùng đúng các nút chẵn của lưới 65: chỉ cần giữ lại
+// nguyên văn các dòng đó, không nội suy, không làm tròn. Phần đầu file (TITLE, DOMAIN, LUT 1D...) giữ nguyên.
+function convert(bytes) {
+  // x-user-defined đổi mỗi byte thành một ký tự và đổi ngược lại được, nên chữ mã hoá kiểu nào cũng không hỏng.
+  const text = new TextDecoder('x-user-defined').decode(bytes);
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r\n|\n|\r/);
+  if (lines[lines.length - 1] === '') lines.pop();
+  const out = [];
+  let size = 0, size1d = 0, n = 0;
+  lines.forEach((line, i) => {
+    const s = (i ? line : line.replace(/^\uf7ef\uf7bb\uf7bf/, '')).trim();   // bỏ BOM khi đọc
+    if (!s || s[0] === '#') { out.push(line); return; }
+    if (/^[A-Za-z]/.test(s) && !/^(nan|inf)/i.test(s)) {
+      const m = /^LUT_([13])D_SIZE\s+(\d+)/.exec(s);
+      if (m && m[1] === '1') size1d = +m[2];
+      if (m && m[1] === '3') {
+        size = +m[2];
+        if (size === TO) throw Error('đã là 33³ sẵn, bỏ qua');
+        if (size !== FROM) throw Error(`là LUT ${size}³, công cụ chỉ nhận 65³`);
+        line = line.replace(/(LUT_3D_SIZE\s+)\d+/, '$1' + TO);
+      }
+      out.push(line);
+      return;
+    }
+    const v = s.split(/\s+/);
+    if (v.length !== 3 || !v.every(x => Number.isFinite(+x))) throw Error(`dòng ${i + 1} không phải 3 số hợp lệ`);
+    const k = n++ - size1d;   // LUT 1D (nếu có) nằm trước LUT 3D
+    if (k < 0 || !(k % FROM % 2 || Math.floor(k / FROM) % FROM % 2 || Math.floor(k / FROM ** 2) % 2)) out.push(line);
+  });
+  if (!size) throw Error('không phải file .cube 3D (thiếu LUT_3D_SIZE)');
+  const want = size1d + FROM ** 3;
+  if (n !== want) throw Error(`file hỏng: có ${n} dòng màu, cần ${want}`);
+  const str = out.join(eol) + eol, res = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) res[i] = str.charCodeAt(i);   // tự lấy 8 bit thấp
+  return res;
+}
+
+const CRC = Uint32Array.from({ length: 256 }, (_, c) => { for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; return c; });
+function crc32(b) { let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ c >>> 8; return ~c >>> 0; }
+
+// ZIP không nén, tên file UTF-8.
+function zip(items) {
+  const parts = [], central = [], d = new Date();
+  const time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1;
+  const date = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
+  let pos = 0, cSize = 0;
+  for (const { name, data } of items) {
+    const nm = new TextEncoder().encode(name), len = data.length;
+    const common = new DataView(new ArrayBuffer(26));
+    [[0, 20], [2, 0x800], [4, 0], [6, time], [8, date], [22, nm.length], [24, 0]].forEach(([o, v]) => common.setUint16(o, v, true));
+    [[10, crc32(data)], [14, len], [18, len]].forEach(([o, v]) => common.setUint32(o, v, true));
+    parts.push(new Uint8Array([80, 75, 3, 4]), common, nm, data);
+    const tail = new DataView(new ArrayBuffer(14));
+    tail.setUint32(10, pos, true);
+    central.push(new Uint8Array([80, 75, 1, 2, 20, 0]), common, tail, nm);
+    pos += 30 + nm.length + len;
+    cSize += 46 + nm.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, items.length, true); end.setUint16(10, items.length, true);
+  end.setUint32(12, cSize, true); end.setUint32(16, pos, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+const $ = id => document.getElementById(id);
+let done = [], failed = 0, busy = false;
+const used = new Set();
+
+function outName(path) {
+  const base = path.replace(/\.cube$/i, '');
+  let name = `${base}_33.cube`;
+  for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base}_33 (${i}).cube`;
+  used.add(name.toLowerCase());
+  return name;
+}
+
+function row(name, note, bad) {
+  const li = document.createElement('li'), small = document.createElement('small');
+  li.textContent = name;
+  small.textContent = note;
+  if (bad) li.className = 'bad';
+  li.append(small);
+  $('list').append(li);
+}
+
+// files: [{ file, path }]
+async function add(files) {
+  if (busy) return;
+  const cubes = files.filter(f => /\.cube$/i.test(f.path)), other = files.length - cubes.length;
+  const summary = () => `Xong ${done.length} file` + (failed ? `, ${failed} file không đổi được` : '');
+  $('bar').hidden = false;
+  setBusy(true);
+  for (const [i, { file, path }] of cubes.entries()) {
+    $('status').textContent = `Đang đổi ${i + 1}/${cubes.length}…`;
+    await new Promise(r => setTimeout(r));   // cho trang kịp vẽ lại
+    try {
+      const data = convert(new Uint8Array(await file.arrayBuffer())), name = outName(path);
+      done.push({ name, data });
+      row(name, `${(file.size / 1e6).toFixed(1)} MB → ${(data.length / 1e6).toFixed(1)} MB`);
+    } catch (err) {
+      failed++;
+      row(path, err.message, true);
+    }
+  }
+  setBusy(false);
+  $('status').textContent = summary() + (other ? `. Đã bỏ qua ${other} file không phải .cube` : '');
+}
+function setBusy(b) {
+  busy = b;
+  for (const id of ['pick', 'pickDir', 'clear']) $(id).disabled = b;
+  $('save').disabled = b || !done.length;
+}
+
+function save() {
+  const one = done.length === 1, a = document.createElement('a');
+  a.href = URL.createObjectURL(one ? new Blob([done[0].data], { type: 'application/octet-stream' }) : zip(done));
+  a.download = one ? done[0].name.split('/').pop() : 'LUT_33.zip';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Thư mục kéo thả vào phải tự duyệt từng cấp.
+async function walk(entry) {
+  if (entry.isFile) return [{ file: await new Promise((ok, no) => entry.file(ok, no)), path: entry.fullPath.slice(1) }];
+  const reader = entry.createReader(), res = [];
+  for (;;) {   // mỗi lần đọc chỉ trả tối đa 100 mục
+    const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+    if (!batch.length) return res;
+    for (const e of batch) res.push(...await walk(e));
+  }
+}
+
+$('pick').onclick = () => $('files').click();
+$('pickDir').onclick = () => $('dir').click();
+$('files').onchange = $('dir').onchange = e => {
+  const files = [...e.target.files].map(file => ({ file, path: file.webkitRelativePath || file.name }));
+  e.target.value = '';
+  if (files.length) add(files);
+};
+$('save').onclick = save;
+$('clear').onclick = () => { done = []; failed = 0; used.clear(); $('list').textContent = ''; $('bar').hidden = true; };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', async e => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  // File lẻ lấy thẳng bằng getAsFile: Chrome chặn entry.file() khi trang mở từ ổ đĩa (file://).
+  const jobs = [...e.dataTransfer.items].filter(i => i.kind === 'file').map(i => {
+    const entry = i.webkitGetAsEntry(), file = i.getAsFile();
+    return entry && entry.isDirectory ? walk(entry) : [{ file, path: file.name }];
+  });
+  try {
+    const files = (await Promise.all(jobs)).flat();
+    if (files.length) await add(files);
+  } catch (err) {
+    $('bar').hidden = false;
+    $('status').textContent = 'Không đọc được thư mục vừa thả. Hãy dùng nút Chọn thư mục.';
+  }
+});
+</script>
+</body>
+</html>

@@ -6,16 +6,14 @@ Web app chụp ảnh có filter cho iPhone. Không cần App Store. Ảnh chỉ 
 
 ## Filter
 
-| Film | Hàn Quốc | Nhật Bản | Vintage |
-|---|---|---|---|
-| Portra 400 | Da sáng | Sakura | Polaroid SX-70 |
-| Gold 200 | Pastel trong | Pro 400H | Máy dùng 1 lần |
-| Superia 400 | K-Drama | Anime | Hè phai màu |
-| Ektar 100 | K-Pop | Kyoto | Kodachrome 64 |
-| CineStill 800T | Cà phê Seoul | Tokyo đêm | Hồng Kông 80s |
+Kho mã không kèm filter nào, vì nhiều LUT có bản quyền. Người dùng nạp một file gói từ điện thoại; file chỉ nằm trong máy đó
+(IndexedDB `may-film-luts`). Tạo file gói từ thư mục `.cube`, mỗi thư mục con là một nhóm:
 
-Thông số lấy từ [EmulsionPresets](https://github.com/peva3/EmulsionPresets) (MIT). `js/lut.js` mô phỏng gần đúng cách
-Lightroom áp các thông số đó, nên màu không giống Lightroom tuyệt đối. Muốn chỉnh filter thì sửa `js/filters.js`.
+    python3 tools/pack.py <thư mục .cube> LinhDiCafe-filter.bin
+
+LUT được đưa về 33x33x33, 8 bit; LUT dành cho V-Log bị bỏ qua. Trong app: Thư viện, kéo xuống cuối, "Nạp bộ filter".
+`js/filters.js` chỉ còn công thức của 20 filter đời đầu (từ [EmulsionPresets](https://github.com/peva3/EmulsionPresets), MIT),
+để ảnh chụp trước đây không mất màu.
 
 ## Kính lọc
 
@@ -37,7 +35,7 @@ Không cần build: `python3 -m http.server`, rồi mở `http://localhost:8000`
 Giấy phép của preset và font nằm trong `licenses/`.
 
 Hai tỉ lệ dọc 3:4 và 9:16 cho khung ngắm tràn màn hình; bên phải có hai dock dọc:
-tên các filter (chạm hoặc lướt ngón tay để chọn) và icon các nhóm.
+tên các filter (cuộn và chạm để chọn) và tên các nhóm.
 
 Xoay ngang điện thoại thì app luôn chụp 16:9 (`layoutWide` trong `js/app.js`). Logo gốc là `icons/icon.svg`;
 `icons/logo.svg` là bản nền trong suốt, `icons/start-*.png` là ảnh khởi động cho iPhone 11.

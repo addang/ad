@@ -1,33 +1,27 @@
-import { CATEGORIES, FILTERS } from './filters.js';
+import { FILTERS } from './filters.js';
+import { groups, importPack, loadGroup, need, openPacks } from './packs.js';
 import { Renderer } from './renderer.js';
 import { compose, dateText, RATIOS, STAMP_SCALE } from './compose.js';
 import { LENSES } from './lenses.js';
 import * as store from './store.js';
 import { latestSession, renderGallery } from './gallery.js';
 import { createCull } from './cull.js';
-import { cameraIcon } from './cameras.js';
-import { askInstall } from './install.js';
+import { askInstall, isApple, standalone } from './install.js';
 import { playShutter } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const ICONS = {
-  film: '<path d="M5 6h8v14H5zM7 6V3h4v3M13 9h7v9h-7M16 9v2M19 9v2M16 16v2M19 16v2"/>',
-  korea: '<path d="M2 11c3 0 6-2 7-5h6c1 3 4 5 7 5M4.500 10.500V20M19.500 10.500V20M3 20h18M9 20v-6h6v6M12 14v6M5 13h14"/>',
-  japan: '<path d="M2 5c6 1.500 14 1.500 20 0M4 10h16M7 6v15M17 6v15M12 6.200V10"/>',
-  vintage: '<rect x="3" y="4" width="18" height="17" rx="2"/><circle cx="12" cy="11" r="4"/><path d="M3 17h18M17.500 7h.1M7 19h10"/>',
-  adjust: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-};
 const LENS_ICON = '<circle cx="12" cy="12" r="9"/><path d="M7.500 11a5 5 0 0 1 3.500-3.500"/>';
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
 // ---------- Cài đặt, nhớ giữa các lần mở ----------
 const KEY = 'may-film';
 const DEFAULTS = {
-  filter: 'portra', tab: 'film', ratio: '3:4', timer: 0, lens: 'none', date: false,
-  facing: 'user', strength: 85, smoothing: 30, grain: 40,
+  filter: '', tab: '', ratio: '3:4', timer: 0, lens: 'none', date: false,
+  facing: 'user', strength: 100, smoothing: 30, grain: 40,
 };
 // Mỗi kính lọc nhớ mức kéo riêng.
 for (const l of LENSES) if (l.level) DEFAULTS[`lens-${l.id}`] = l.level;
@@ -36,16 +30,16 @@ try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
   for (const k in DEFAULTS) if (typeof saved[k] === typeof DEFAULTS[k]) state[k] = saved[k];
 } catch { /* dữ liệu hỏng thì dùng mặc định */ }
-if (state.filter && !FILTERS.has(state.filter)) state.filter = DEFAULTS.filter;
-if (!CATEGORIES.some(c => c.id === state.tab)) state.tab = 'film';
 if (!RATIOS[state.ratio]) state.ratio = '3:4';
 if (!LENSES.some(l => l.id === state.lens)) state.lens = 'none';
 // Các thông số đi theo từng tấm ảnh, để sửa ảnh cũ không làm đổi cài đặt của camera.
 const PHOTO_KEYS = ['filter', 'strength', 'smoothing', 'grain', 'ratio', 'date', 'lens', ...LENSES.filter(l => l.level).map(l => `lens-${l.id}`)];
 const pick = s => Object.fromEntries(PHOTO_KEYS.map(k => [k, s[k]]));
 let cameraState = null; // cài đặt camera, cất tạm trong lúc xem ảnh
-const persist = () => { if (!cameraState) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* chế độ riêng tư */ } };
+// Chưa đọc xong danh sách filter thì chưa ghi, kẻo mất filter đang chọn từ lần trước.
+const persist = () => { if (!cameraState && packsReady) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* chế độ riêng tư */ } };
 
+let packsReady = false;
 let panel = 'strip'; // 'strip' | 'adjust' | 'lens'
 let asked = false; // đã qua hộp thoại thêm vào màn hình chính
 let comparing = false, busy = false, cancelled = false;
@@ -175,7 +169,7 @@ function layoutWide() {
   Object.assign(view.style, { width: `${w}px`, height: `${h}px`, top: '', left: `${x}px` });
   const groups = $('dockGroups').getBoundingClientRect().left - box.left;
   Object.assign($('stamp').style, { fontSize: `${Math.min(w, h) * STAMP_SCALE}px`, right: `${Math.max(w * 0.06, x + w - groups + 12)}px`, bottom: panel === 'strip' ? '64px' : '116px' });
-  $('docks').style.setProperty('--row', `${Math.min(40, (box.height - 76) / 6)}px`);
+  $('docks').style.setProperty('--tab', `${Math.min(38, (box.height - 72) / $('dockGroups').children.length)}px`);
 }
 
 function layoutFull() {
@@ -192,17 +186,20 @@ function layoutFull() {
   view.style.top = `${y}px`;
   $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
   // Dòng ngày nhích vào để không bị dock và nút đổi camera che (ảnh chụp vẫn in ở góc).
-  $('stamp').style.right = '64px';
+  $('stamp').style.right = '96px';
   $('stamp').style.bottom = `${Math.max(h * 0.05, y + h - floor + 10)}px`;
   // Hai dock nằm sát trên thanh dưới cho vừa tầm ngón cái, tự thu lại khi thiếu chỗ.
   const room = floor - 10;
   $('docks').style.bottom = `${box.height - room}px`;
-  $('docks').style.setProperty('--row', `${Math.min(40, (room - bar - 8 - 28) / 12)}px`);
+  // Dock nhóm chiếm tối đa một nửa chiều cao, phần còn lại cho tên filter.
+  const height = room - bar - 10;
+  $('docks').style.height = `${height}px`;
+  $('docks').style.setProperty('--tab', `${Math.min(34, (height / 2 - 8) / $('dockGroups').children.length)}px`);
 }
 
 function layoutView() {
-  if (app.classList.contains('wide')) { layoutWide(); return; }
-  if (app.classList.contains('full')) { layoutFull(); return; }
+  if (app.classList.contains('wide')) { layoutWide(); settleDock(); return; }
+  if (app.classList.contains('full')) { layoutFull(); settleDock(); return; }
   const box = $('finder').getBoundingClientRect(), view = $('view');
   view.style.left = view.style.top = $('stamp').style.right = $('stamp').style.bottom = '';
   const c = $('review'), r = reviewing() ? c.width / c.height : RATIOS[state.ratio];
@@ -265,6 +262,7 @@ function capture() {
 const toBlob = (c, q) => new Promise((ok, fail) => c.toBlob(b => (b ? ok(b) : fail(new Error('toBlob'))), 'image/jpeg', q));
 
 async function makeThumb(p, src) {
+  await need(p.settings.filter);
   const k = Math.min(1, 720 / Math.max(p.w, p.h)), small = document.createElement('canvas');
   small.width = Math.round(p.w * k); small.height = Math.round(p.h * k);
   small.getContext('2d').drawImage(src, 0, 0, small.width, small.height);
@@ -397,6 +395,7 @@ async function loadPhoto(p) {
 }
 
 async function makeFile(s, settings) {
+  await need(settings.filter);
   const d = s.date, n = (v, l = 2) => String(v).padStart(l, '0');
   const name = `linhdicafe-${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}-${n(d.getMilliseconds(), 3)}.jpg`;
   const blob = await toBlob(compose(work, s, lookOf(settings), optionsOf(settings, 4096)), 0.94);
@@ -464,7 +463,7 @@ let opening = 0;
 async function openPhoto(p) {
   const id = ++opening;
   try {
-    const s = await loadPhoto(p);
+    const [s] = await Promise.all([loadPhoto(p), need(p.settings.filter)]);
     if (id !== opening) return;
     openReview(s, p.settings);
   } catch (e) {
@@ -530,7 +529,7 @@ function closeGallery() {
 let culling = false;
 const cull = createCull({
   render: async p => {
-    const s = await loadPhoto(p);
+    const [s] = await Promise.all([loadPhoto(p), need(p.settings.filter)]);
     return toBlob(compose(work, s, lookOf(p.settings), optionsOf(p.settings, 2400)), 0.92);
   },
   commit: list => {
@@ -551,7 +550,7 @@ function setCulling(on) {
 function drawGallery() {
   $('cullSwitch').disabled = !store.photos.length;
   $('cullSwitch').setAttribute('aria-checked', culling);
-  if (culling) cull.refresh(); else renderGallery($('photos'), { open: openPhoto, save: savePhotos });
+  if (culling) cull.refresh(); else renderGallery($('photos'), { open: openPhoto, save: savePhotos, packs: () => askPack() });
 }
 
 // Xóa có thể hoàn tác trong 6 giây, sau đó mới xóa hẳn khỏi máy.
@@ -656,18 +655,22 @@ async function save() {
 
 // ---------- Nút bấm ----------
 function buildTabs() {
-  $('tabs').innerHTML = [...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }]
-    .map(c => `<button type="button" data-id="${c.id}">${svg(ICONS[c.id])}<span>${c.name}</span></button>`).join('');
+  const html = [...groups, { id: 'adjust', name: 'Chỉnh' }]
+    .map(c => `<button type="button" data-id="${esc(c.id)}"><span>${esc(c.name)}</span></button>`).join('');
+  $('tabs').innerHTML = $('dockGroups').innerHTML = html;
 }
 
+const ADD = { id: '+', name: 'Nạp bộ filter' };
+const tabFilters = () => groups.find(g => g.id === state.tab)?.filters || [];
+
 function buildStrip() {
-  const cat = CATEGORIES.find(c => c.id === state.tab);
-  const strip = $('strip'), tile = f => `<button type="button" class="film" data-id="${f.id}">${cameraIcon(f.id)}<span>${f.name}</span></button>`;
+  const strip = $('strip'), tile = f => `<button type="button" class="film" data-id="${esc(f.id)}">${esc(f.name)}</button>`;
   // Giữ nguyên ô "Gốc", chỉ thay các ô filter.
   if (!strip.firstElementChild) strip.innerHTML = tile({ id: '', name: 'Gốc' });
   while (strip.children.length > 1) strip.lastElementChild.remove();
-  strip.insertAdjacentHTML('beforeend', cat.filters.map(tile).join(''));
+  strip.insertAdjacentHTML('beforeend', groups.length ? tabFilters().map(tile).join('') : tile(ADD));
   strip.scrollLeft = 0;
+  strip.querySelector(`[data-id="${CSS.escape(state.filter)}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
 function lockControls() {
@@ -723,8 +726,6 @@ function slideIn(elements, direction) {
 
 // Dock của khung dọc. Mục đang chọn to hơn và có dấu vàng.
 let dockTab = null;
-$('dockGroups').innerHTML = [...CATEGORIES, { id: 'adjust', name: 'Chỉnh' }]
-  .map(c => `<button type="button" data-id="${c.id}" aria-label="${c.name}">${svg(ICONS[c.id])}</button>`).join('');
 $('dockGroups').addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.id;
   if (!id) return;
@@ -734,7 +735,9 @@ $('dockGroups').addEventListener('click', e => {
 // Đổi nhóm thì từng tên filter lật xuống như bảng giờ tàu. Ô "Gốc" luôn đứng yên.
 function playNames() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  [...$('dockFilters').children].slice(1).forEach((b, i) => {
+  const box = $('dockRoll').getBoundingClientRect();
+  const visible = [...$('dockRoll').children].filter(b => { const r = b.getBoundingClientRect(); return r.bottom > box.top && r.top < box.bottom && r.right > box.left && r.left < box.right; });
+  visible.forEach((b, i) => {
     const text = b.firstElementChild;
     text.getAnimations().forEach(a => a.cancel());
     text.animate([{ transform: 'perspective(240px) rotateX(-90deg)', opacity: 0 }, { transform: 'perspective(240px) rotateX(0)', opacity: 1 }],
@@ -745,27 +748,88 @@ function refreshDock() {
   if (!isFull() && !isWide()) return;
   if (dockTab !== state.tab) {
     dockTab = state.tab;
-    $('dockFilters').innerHTML = [{ id: '', name: 'Gốc' }, ...CATEGORIES.find(c => c.id === state.tab).filters]
-      .map(f => `<button type="button" data-id="${f.id}" data-name="${f.name}"><span>${f.name}</span></button>`).join('');
+    $('dockRoll').innerHTML = (groups.length ? tabFilters() : [ADD])
+      .map(f => `<button type="button" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><span>${esc(f.name)}</span></button>`).join('');
+    $('dockRoll').scrollTo(0, 0);
+    dockShape = '';
   }
-  for (const b of $('dockFilters').children) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
+  for (const b of $('dockFilters').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
   for (const b of $('dockGroups').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'adjust' ? panel : state.tab));
 }
-// Chạm hoặc lướt ngón tay theo danh sách: tới tên nào dùng filter đó. Xoay ngang thì danh sách nằm ngang.
-const slideFilter = e => {
-  const list = [...$('dockFilters').children], wide = isWide();
-  const { id } = (list.find(b => { const r = b.getBoundingClientRect(); return wide ? e.clientX < r.right : e.clientY < r.bottom; }) || list.at(-1)).dataset;
-  if (id !== state.filter) { state.filter = id; refresh(); }
-};
-$('dockFilters').addEventListener('pointerdown', e => {
-  if (e.button || !e.isPrimary) return;
-  $('dockFilters').setPointerCapture(e.pointerId);
-  slideFilter(e);
+// Danh sách dài thì cuộn. Khi vừa dựng lại hoặc xoay máy, cuộn sẵn tới filter đang chọn.
+let dockShape = '';
+function showChosen(smooth) {
+  const b = $('dockRoll').querySelector('[aria-pressed=true]'), roll = $('dockRoll');
+  if (!b) return;
+  const a = b.getBoundingClientRect(), r = roll.getBoundingClientRect();
+  roll.scrollBy({ left: a.left + a.width / 2 - r.left - r.width / 2, top: a.top + a.height / 2 - r.top - r.height / 2, behavior: smooth ? 'smooth' : 'auto' });
+}
+function settleDock() {
+  const shape = app.className;
+  if (dockShape === shape || app.dataset.mode === 'gallery') return;
+  dockShape = shape;
+  showChosen();
+}
+function chooseFilter(id) {
+  if (id === ADD.id) { askPack(); return false; }
+  state.filter = id;
+  refresh();
+  return true;
+}
+$('dockFilters').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b && chooseFilter(b.dataset.id)) showChosen(true);
 });
-$('dockFilters').addEventListener('pointermove', e => { if ($('dockFilters').hasPointerCapture(e.pointerId)) slideFilter(e); });
-$('dockFilters').addEventListener('click', e => { // bàn phím, VoiceOver
-  const b = !e.detail && e.target.closest('button');
-  if (b) { state.filter = b.dataset.id; refresh(); }
+
+// ---------- Nạp bộ filter ----------
+// Dựng lại các danh sách theo bộ đang có, rồi đọc dần các nhóm còn lại lúc máy rảnh.
+async function usePacks() {
+  packsReady = true;
+  const chosen = s => {
+    if (s.filter && !FILTERS.get(s.filter)?.group) s.filter = '';
+    if (!groups.some(g => g.id === s.tab)) s.tab = FILTERS.get(s.filter)?.group || groups[0]?.id || '';
+  };
+  // Đang xem ảnh thì cài đặt camera nằm ở cameraState.
+  chosen(cameraState || state);
+  if (cameraState) state.tab = cameraState.tab;
+  dockTab = null;
+  buildTabs();
+  buildStrip();
+  refresh();
+  for (const id of new Set([state.tab, FILTERS.get(state.filter)?.group, ...groups.map(g => g.id)])) {
+    if (!id) continue;
+    await loadGroup(id).catch(console.error);
+    if (FILTERS.get(state.filter)?.group === id) refresh();
+    await sleep(120);
+  }
+}
+function askPack() {
+  $('packText').textContent = isApple() && !standalone()
+    ? 'Bạn đang mở bằng Safari. Hãy thêm app vào màn hình chính, mở từ icon rồi mới nạp, vì icon không dùng chung bộ filter với Safari.'
+    : 'Chọn file LinhDiCafe-filter.bin đã lưu trong máy. Chỉ cần làm một lần.';
+  $('packTitle').textContent = groups.length ? 'Nạp lại bộ filter' : 'Nạp bộ filter';
+  if (!$('pack').open) $('pack').showModal();
+}
+$('packNo').addEventListener('click', () => $('pack').close());
+$('packYes').addEventListener('click', () => $('packFile').click());
+$('pack').addEventListener('cancel', e => { if ($('packYes').disabled) e.preventDefault(); });
+$('packFile').addEventListener('change', async () => {
+  const file = $('packFile').files[0], first = !groups.length;
+  $('packFile').value = '';
+  if (!file) return;
+  $('packYes').disabled = $('packNo').disabled = true;
+  try {
+    const { count, kept } = await importPack(file, k => { $('packText').textContent = `Đang nạp ${Math.round(k * 100)}%`; });
+    if (first && !cameraState) Object.assign(state, { tab: groups[0].id, filter: groups[0].filters[0].id, strength: 100 });
+    usePacks();
+    $('pack').close();
+    if (kept) toast(`Đã nạp ${count} filter`);
+    else toast('Đã nạp filter nhưng máy không cho lưu lại. Lần mở sau phải nạp lại.', 6000);
+  } catch (e) {
+    console.error(e);
+    $('packText').textContent = e.friendly ? e.message : 'Không đọc được file. Hãy thử lại.';
+  }
+  $('packYes').disabled = $('packNo').disabled = false;
 });
 
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
@@ -780,7 +844,8 @@ function openPanel(name, direction) {
 
 function selectTab(id) {
   if (id === 'adjust') { openPanel('adjust', 1); return; }
-  const order = CATEGORIES.map(c => c.id), direction = Math.sign(order.indexOf(id) - order.indexOf(state.tab));
+  loadGroup(id).then(refresh, console.error);
+  const order = groups.map(c => c.id), direction = Math.sign(order.indexOf(id) - order.indexOf(state.tab));
   const wasStrip = panel === 'strip';
   if (direction) { state.tab = id; buildStrip(); }
   if (!wasStrip) { openPanel('strip', -1); return; }
@@ -808,9 +873,7 @@ $('lensLevel').addEventListener('input', () => { state[`lens-${state.lens}`] = +
 $('strip').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  state.filter = b.dataset.id;
-  b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  refresh();
+  if (chooseFilter(b.dataset.id)) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
 });
 for (const k of ['strength', 'smoothing', 'grain']) {
   $(k).addEventListener('input', () => { state[k] = +$(k).value; refresh(); });
@@ -873,7 +936,7 @@ new ResizeObserver(layoutView).observe($('finder'));
 // Mở từ icon thường chỉ là mở lại trang đang nằm trong bộ nhớ, nên lúc quay lại phải tự hỏi xem có bản mới không.
 async function keepFresh() {
   let hiddenAt = 0, shownAt = 0, stale = false;
-  const idle = () => !busy && !queue.length && !trash && app.dataset.mode === 'live' && !$('install').open;
+  const idle = () => !busy && !queue.length && !trash && app.dataset.mode === 'live' && !$('install').open && !$('pack').open;
   try {
     const registration = await navigator.serviceWorker.register('sw.js');
     document.addEventListener('visibilitychange', () => {
@@ -900,6 +963,7 @@ $('dateCap').textContent = `'${String(new Date().getFullYear() % 100).padStart(2
 buildTabs();
 buildStrip();
 refresh();
+const packs = openPacks().catch(console.error).then(usePacks);
 document.fonts?.load('700 20px DSEG').catch(() => {});
 store.openStore().then(async () => {
   showLatest();
@@ -916,12 +980,14 @@ store.openStore().then(async () => {
 navigator.storage?.persist?.().catch(() => {});
 if (live && work) {
   // Hỏi thêm vào màn hình chính trước, để hai hộp thoại không chồng lên nhau.
-  askInstall().then(() => { asked = true; startCamera(); });
+  askInstall().then(async () => {
+    asked = true;
+    startCamera();
+    await packs;
+    // iPhone: Safari và icon ngoài màn hình có kho riêng, nên chỉ mời nạp khi đã mở từ icon.
+    if (!groups.length && (standalone() || !isApple())) askPack();
+  });
   loop();
-  // Tính sẵn bảng màu, mỗi lần một filter, để lúc đổi nhóm không bị khựng.
-  const todo = [...FILTERS.values()];
-  const warm = () => { work.lut(todo.shift()); if (todo.length) setTimeout(warm, 60); };
-  setTimeout(warm, 600);
 } else {
   notice('Máy này chưa hỗ trợ xử lý filter. Hãy cập nhật iOS lên bản mới hơn (từ iOS 15).');
 }

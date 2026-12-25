@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Linh Đi Cafe</title>
-<meta name="description" content="Máy ảnh film với filter Film, Hàn Quốc, Nhật Bản và Vintage. Ảnh chỉ xử lý trên máy.">
+<meta name="description" content="Máy ảnh film trên web. Ảnh chỉ xử lý trên máy.">
 <meta name="theme-color" content="#35007a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
       <div class="flash" id="flash"></div>
     </div>
     <div class="docks" id="docks">
-      <div class="dock names" id="dockFilters" role="group" aria-label="Chọn filter"></div>
+      <div class="dock names" id="dockFilters" role="group" aria-label="Chọn filter"><button type="button" data-id=""><span>Gốc</span></button><div class="roll" id="dockRoll"></div></div>
       <div class="dock" id="dockGroups" role="group" aria-label="Thể loại filter"></div>
     </div>
     <div class="notice" id="notice" hidden>
@@ -112,6 +112,13 @@
       </ol>
       <div class="pair"><button type="button" class="key" id="installClose">Đóng</button><button type="button" class="pill" id="installDone">Đã thêm xong</button></div>
     </div>
+  </dialog>
+  <dialog class="install" id="pack" aria-labelledby="packTitle">
+    <img src="icons/180.png" alt="" width="68" height="68">
+    <h2 id="packTitle">Nạp bộ filter</h2>
+    <p id="packText" role="status"></p>
+    <input type="file" id="packFile" hidden>
+    <div class="pair"><button type="button" class="key" id="packNo">Để sau</button><button type="button" class="pill" id="packYes" autofocus>Chọn file</button></div>
   </dialog>
   <div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="undo" hidden>Hoàn tác</button></div>
 </main>

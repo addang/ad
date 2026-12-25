@@ -1,8 +1,9 @@
+// 20 filter đời đầu. Không còn trong danh sách chọn, chỉ giữ công thức để ảnh cũ trong Thư viện không mất màu.
 // Thông số Lightroom gốc: EmulsionPresets của peva3 (giấy phép MIT, xem licenses/),
 // https://github.com/peva3/EmulsionPresets, commit 4312c97. "source" là tên file preset gốc.
 // Thứ tự hue/sat/lum: đỏ, cam, vàng, lục, lơ, lam, tím, hồng.
 // Riêng "halation" (quầng đỏ quanh đèn) của CineStill là phần tự thêm.
-export const CATEGORIES = [
+const LEGACY = [
   { id: 'film', name: 'Film', filters: [
     {"id": "portra", "name": "Portra 400", "source": "Color-Negative/Kodak Portra 400", "exposure": 0.5, "contrast": -7.5, "highlights": -55, "shadows": 32, "whites": -2, "blacks": 12, "grain": 28, "hue": [0, -3, -8, -15, 0, -5, 0, 0], "sat": [0, -5, 0, -22.5, -10, -15, 0, 0], "lum": [0, 15, 0, 0, 0, -10, 0, 0], "grade": {"sh": [210, 8], "hi": [45, 12], "blend": 50, "balance": 0}},
     {"id": "gold", "name": "Gold 200", "source": "Color-Negative/Kodak Gold 200", "exposure": 0.15, "contrast": -5, "highlights": -50, "shadows": 27.5, "whites": -20, "blacks": 20, "grain": 35, "hue": [7.5, -2.5, -12.5, -22.5, -12.5, -10, -15, -15], "sat": [10, 15, 20, -15, -5, -15, -22.5, -22.5], "lum": [0, 15, 10, -7.5, 0, -10, 0, 0], "grade": {"sh": [207.5, 17.5], "hi": [50, 15], "blend": 50, "balance": -30}},
@@ -32,4 +33,5 @@ export const CATEGORIES = [
     {"id": "wkw", "name": "Hồng Kông 80s", "source": "Creative/Wong Kar-Wai 80s Hong Kong", "exposure": -0.4, "contrast": 25, "highlights": -50, "shadows": 20, "whites": -15, "blacks": -30, "clarity": -10, "grain": 40, "hue": [12, -2, -12, -50, -15, 8, 5, 15], "sat": [20, -12, 15, 32, 28, 22, 15, 32], "lum": [10, 8, 15, -20, -10, -15, 2, 15], "grade": {"sh": [170, 20], "hi": [190, 12], "blend": 75, "balance": -15}, "curve": [[0, 20], [64, 55], [128, 128], [192, 196], [255, 235]]},
   ] },
 ];
-export const FILTERS = new Map(CATEGORIES.flatMap(c => c.filters.map(f => [f.id, { ...f, category: c.id }])));
+// Mọi filter tra theo id; bộ filter người dùng nạp vào sẽ được thêm bởi packs.js.
+export const FILTERS = new Map(LEGACY.flatMap(c => c.filters.map(f => [f.id, f])));

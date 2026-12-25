@@ -7,7 +7,7 @@ const DONE = 'may-film-added', KEEP = 7 * 24 * 3600 * 1000;
 const remember = () => { try { localStorage.setItem(DONE, Date.now()); } catch { /* chế độ riêng tư */ } };
 const forget = () => { try { localStorage.removeItem(DONE); } catch { /* chế độ riêng tư */ } };
 const remembered = () => { try { return Date.now() - localStorage.getItem(DONE) < KEEP; } catch { return false; } };
-const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+export const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
 let installEvent = null, ready = false, shown = false;
 addEventListener('beforeinstallprompt', e => {
@@ -19,7 +19,7 @@ addEventListener('beforeinstallprompt', e => {
 });
 addEventListener('appinstalled', remember);
 
-const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 function guide() {
   $('installAsk').hidden = true;

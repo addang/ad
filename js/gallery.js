@@ -25,11 +25,12 @@ export function sharpest(list) {
   return sorted[0].sharp > median * 1.08 ? sorted[0] : null;
 }
 
-// Lưới tất cả ảnh, mới nhất ở trên, gom theo ngày. actions: { open, save }
+// Lưới tất cả ảnh, mới nhất ở trên, gom theo ngày. actions: { open, save, packs }
 export function renderGallery(root, actions) {
   root.textContent = '';
+  const packs = el('button', { type: 'button', className: 'packs', textContent: 'Nạp bộ filter', onclick: actions.packs });
   if (!photos.length) {
-    root.append(el('p', { className: 'empty', textContent: 'Chưa có ảnh nào. Ảnh chụp bằng Linh Đi Cafe sẽ tự lưu ở đây.' }));
+    root.append(el('p', { className: 'empty', textContent: 'Chưa có ảnh nào. Ảnh chụp bằng Linh Đi Cafe sẽ tự lưu ở đây.' }), packs);
     return;
   }
   const list = [...photos].reverse();
@@ -50,4 +51,5 @@ export function renderGallery(root, actions) {
     if (p.saved) b.append(el('span', { className: 'tag', textContent: 'Đã lưu' }));
     grid.append(b);
   }
+  root.append(packs);
 }

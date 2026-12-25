@@ -177,6 +177,8 @@ void main(){
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;
 
+const KEEP_LUTS = 24; // số bảng màu giữ sẵn trong bộ nhớ đồ họa
+
 export class Renderer {
   constructor(canvas = document.createElement('canvas')) {
     this.canvas = canvas;
@@ -229,14 +231,27 @@ export class Renderer {
   }
 
   lut(filter) {
-    const gl = this.gl, key = filter ? filter.id : '';
-    if (!this.luts.has(key)) {
-      const t = this.texture(gl.TEXTURE_3D), n = LUT_SIZE;
+    // Nhớ theo chính đối tượng filter, để nạp bộ mới cùng tên không dùng nhầm bảng cũ.
+    const gl = this.gl;
+    let t = this.luts.get(filter);
+    if (t) this.luts.delete(filter); // đưa về cuối hàng: vừa dùng xong
+    else {
+      const n = LUT_SIZE;
+      t = this.texture(gl.TEXTURE_3D);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, n, n, n, 0, gl.RGBA, gl.FLOAT, buildLUT(filter));
-      this.luts.set(key, t);
+      if (filter?.lut) {
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, n, n, n, 0, gl.RGB, gl.UNSIGNED_BYTE, filter.lut);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      } else gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, n, n, n, 0, gl.RGBA, gl.FLOAT, buildLUT(filter));
     }
-    return this.luts.get(key);
+    this.luts.set(filter, t);
+    if (this.luts.size > KEEP_LUTS) {
+      const [oldest, unused] = this.luts.entries().next().value;
+      gl.deleteTexture(unused);
+      this.luts.delete(oldest);
+    }
+    return t;
   }
 
   target(name, w, h) {
@@ -276,7 +291,8 @@ export class Renderer {
     const gl = this.gl;
     if (gl.isContextLost() || !sw || !sh) return false;
     if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
-    const f = look.filter, lut = this.lut(f);
+    // Bảng màu chưa đọc xong thì tạm dùng màu gốc.
+    const f = look.filter?.group && !look.filter.lut ? null : look.filter, lut = this.lut(f);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.source);

@@ -869,6 +869,32 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', emptyTrash);
 new ResizeObserver(layoutView).observe($('finder'));
 
+// ---------- Tự lấy bản mới ----------
+// Mở từ icon thường chỉ là mở lại trang đang nằm trong bộ nhớ, nên lúc quay lại phải tự hỏi xem có bản mới không.
+async function keepFresh() {
+  let hiddenAt = 0, shownAt = 0, stale = false;
+  const idle = () => !busy && !queue.length && !trash && app.dataset.mode === 'live' && !$('install').open;
+  try {
+    const registration = await navigator.serviceWorker.register('sw.js');
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        if (stale && idle()) location.reload();
+      } else if (Date.now() - hiddenAt > 30000) {
+        shownAt = Date.now();
+        registration.update().catch(() => {});
+      }
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!shownAt) return; // vừa mở trang thì các file đã là bản mới
+      // Vừa quay lại thì đổi luôn; đang dùng dở thì đợi lần rời app tới.
+      if (Date.now() - shownAt < 5000 && idle()) location.reload(); else stale = true;
+    });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 // ---------- Khởi động ----------
 $('dateCap').textContent = `'${String(new Date().getFullYear() % 100).padStart(2, '0')}`;
 buildTabs();
@@ -899,4 +925,4 @@ if (live && work) {
 } else {
   notice('Máy này chưa hỗ trợ xử lý filter. Hãy cập nhật iOS lên bản mới hơn (từ iOS 15).');
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(console.error);
+if ('serviceWorker' in navigator && location.protocol === 'https:') keepFresh();

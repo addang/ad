@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Đổi LUT 65³ sang 33³</title>
+<title>Đổi LUT 64³, 65³ sang 33³</title>
 <style>
 /* Trang độc lập, không cần file nào khác: tải về mở trực tiếp cũng chạy. */
 * { box-sizing: border-box; }
@@ -30,8 +30,8 @@ li.bad small { color: #ff9d8f; }
 </head>
 <body>
 <main>
-<h1>Đổi LUT 65³ sang 33³</h1>
-<p>Chọn nhiều file .cube cùng lúc. File được xử lý ngay trên máy, không gửi đi đâu.</p>
+<h1>Đổi LUT 64³, 65³ sang 33³</h1>
+<p>Chọn nhiều file .cube cùng lúc, công cụ tự nhận biết 64³ hay 65³. File được xử lý ngay trên máy, không gửi đi đâu.</p>
 <div id="drop">
   <button class="main" id="pick">Chọn file</button>
   <button id="pickDir">Chọn thư mục</button>
@@ -49,10 +49,34 @@ li.bad small { color: #ff9d8f; }
 </main>
 <script>
 'use strict';
-const FROM = 65, TO = 33;
+const FROM = [64, 65], TO = 33;
 
-// 65 = 2×32 + 1, nên các nút của lưới 33 trùng đúng các nút chẵn của lưới 65: chỉ cần giữ lại
-// nguyên văn các dòng đó, không nội suy, không làm tròn. Phần đầu file (TITLE, DOMAIN, LUT 1D...) giữ nguyên.
+const NOT_3D = 'không phải file .cube 3D (thiếu LUT_3D_SIZE)';
+
+// Nội suy tứ diện từ lưới N về lưới 33. v: màu của N³ nút, đỏ chạy nhanh nhất. Trả về các dòng chữ.
+function resample(v, N, digits) {
+  const rows = [], step = [3, 3 * N, 3 * N * N];
+  const at = Array.from({ length: TO }, (_, i) => {
+    const x = i * (N - 1) / (TO - 1), lo = Math.min(Math.floor(x), N - 2);
+    return [lo, x - lo];
+  });
+  for (const [b, fb] of at) for (const [g, fg] of at) for (const [r, fr] of at) {
+    // Đi từ góc thấp đến góc cao của ô, lần lượt theo trục có phần lẻ lớn nhất.
+    const axes = [[fr, step[0]], [fg, step[1]], [fb, step[2]]].sort((p, q) => q[0] - p[0]);
+    let p = r * step[0] + g * step[1] + b * step[2], w = 1 - axes[0][0];
+    const c = [w * v[p], w * v[p + 1], w * v[p + 2]];
+    for (let k = 0; k < 3; k++) {
+      p += axes[k][1];
+      w = axes[k][0] - (k < 2 ? axes[k + 1][0] : 0);
+      for (let j = 0; j < 3; j++) c[j] += w * v[p + j];
+    }
+    rows.push(c.map(x => x.toFixed(digits)).join(' '));
+  }
+  return rows;
+}
+
+// LUT 65: 65 = 2×32 + 1, nên các nút của lưới 33 trùng đúng các nút chẵn của lưới 65: chỉ cần giữ lại
+// nguyên văn các dòng đó, không nội suy, không làm tròn. LUT 64 không trùng nút nên phải nội suy. Phần đầu file (TITLE, DOMAIN, LUT 1D...) giữ nguyên.
 function convert(bytes) {
   // x-user-defined đổi mỗi byte thành một ký tự và đổi ngược lại được, nên chữ mã hoá kiểu nào cũng không hỏng.
   const text = new TextDecoder('x-user-defined').decode(bytes);
@@ -60,7 +84,7 @@ function convert(bytes) {
   const lines = text.split(/\r\n|\n|\r/);
   if (lines[lines.length - 1] === '') lines.pop();
   const out = [];
-  let size = 0, size1d = 0, n = 0;
+  let size = 0, size1d = 0, n = 0, grid = null, digits = 6;
   lines.forEach((line, i) => {
     const s = (i ? line : line.replace(/^\uf7ef\uf7bb\uf7bf/, '')).trim();   // bỏ BOM khi đọc
     if (!s || s[0] === '#') { out.push(line); return; }
@@ -70,23 +94,31 @@ function convert(bytes) {
       if (m && m[1] === '3') {
         size = +m[2];
         if (size === TO) throw Error('đã là 33³ sẵn, bỏ qua');
-        if (size !== FROM) throw Error(`là LUT ${size}³, công cụ chỉ nhận 65³`);
+        if (!FROM.includes(size)) throw Error(`là LUT ${size}³, công cụ chỉ nhận 64³ và 65³`);
+        if (size === 64) grid = new Float64Array(size ** 3 * 3);
         line = line.replace(/(LUT_3D_SIZE\s+)\d+/, '$1' + TO);
       }
       out.push(line);
       return;
     }
+    if (!size) throw Error(NOT_3D);
     const v = s.split(/\s+/);
     if (v.length !== 3 || !v.every(x => Number.isFinite(+x))) throw Error(`dòng ${i + 1} không phải 3 số hợp lệ`);
     const k = n++ - size1d;   // LUT 1D (nếu có) nằm trước LUT 3D
-    if (k < 0 || !(k % FROM % 2 || Math.floor(k / FROM) % FROM % 2 || Math.floor(k / FROM ** 2) % 2)) out.push(line);
+    if (k < 0) out.push(line);
+    else if (grid) v.forEach((x, j) => {
+      grid[k * 3 + j] = +x;
+      digits = Math.max(digits, Math.min(10, (x.split('.')[1] || '').length));   // không kém chính xác hơn file gốc
+    });
+    else if (!(k % size % 2 || Math.floor(k / size) % size % 2 || Math.floor(k / size ** 2) % 2)) out.push(line);
   });
-  if (!size) throw Error('không phải file .cube 3D (thiếu LUT_3D_SIZE)');
-  const want = size1d + FROM ** 3;
+  if (!size) throw Error(NOT_3D);
+  const want = size1d + size ** 3;
   if (n !== want) throw Error(`file hỏng: có ${n} dòng màu, cần ${want}`);
+  if (grid) for (const l of resample(grid, size, digits)) out.push(l);
   const str = out.join(eol) + eol, res = new Uint8Array(str.length);
   for (let i = 0; i < str.length; i++) res[i] = str.charCodeAt(i);   // tự lấy 8 bit thấp
-  return res;
+  return { data: res, size };
 }
 
 const CRC = Uint32Array.from({ length: 256 }, (_, c) => { for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; return c; });
@@ -149,9 +181,9 @@ async function add(files) {
     $('status').textContent = `Đang đổi ${i + 1}/${cubes.length}…`;
     await new Promise(r => setTimeout(r));   // cho trang kịp vẽ lại
     try {
-      const data = convert(new Uint8Array(await file.arrayBuffer())), name = outName(path);
+      const { data, size } = convert(new Uint8Array(await file.arrayBuffer())), name = outName(path);
       done.push({ name, data });
-      row(name, `${(file.size / 1e6).toFixed(1)} MB → ${(data.length / 1e6).toFixed(1)} MB`);
+      row(name, `${size}³ → 33³, ${(file.size / 1e6).toFixed(1)} MB → ${(data.length / 1e6).toFixed(1)} MB`);
     } catch (err) {
       failed++;
       row(path, err.message, true);

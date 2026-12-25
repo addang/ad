@@ -1,5 +1,5 @@
 // Tạo ảnh cuối: cắt theo tỉ lệ, áp filter và in ngày.
-export const RATIOS = { '3:4': 3 / 4, '1:1': 1, '9:16': 9 / 16, '4:3': 4 / 3 };
+export const RATIOS = { '3:4': 3 / 4, '1:1': 1, '9:16': 9 / 16, '4:3': 4 / 3, '16:9': 16 / 9 };
 export const STAMP_SCALE = 0.04;
 
 const pad = n => String(n).padStart(2, '0');

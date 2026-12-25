@@ -38,3 +38,6 @@ Giấy phép của preset và font nằm trong `licenses/`.
 
 Hai tỉ lệ dọc 3:4 và 9:16 cho khung ngắm tràn màn hình; bên phải có hai dock dọc:
 tên các filter (chạm hoặc lướt ngón tay để chọn) và icon các nhóm.
+
+Xoay ngang điện thoại thì app luôn chụp 16:9 (`layoutWide` trong `js/app.js`). Logo gốc là `icons/icon.svg`;
+`icons/logo.svg` là bản nền trong suốt, `icons/start-*.png` là ảnh khởi động cho iPhone 11.

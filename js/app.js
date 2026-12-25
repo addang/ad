@@ -54,6 +54,7 @@ let stream = null, cameraRequest = 0;
 const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 video.setAttribute('playsinline', '');
 
+const cramped = matchMedia('(orientation: landscape) and (max-height: 560px)');
 let live, work;
 try {
   live = new Renderer($('live'));
@@ -85,8 +86,27 @@ function toast(text, ms = 2200, undo) {
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
 }
 
+// ---------- Màn hình khởi động ----------
+// Nền tím giữ tới khi camera có hình, hoặc khi cần hỏi người dùng; lâu nhất 1,6 giây.
+let launching = true;
+function endLaunch() {
+  if (!launching) return;
+  launching = false;
+  setTimeout(() => {
+    $('launch').classList.add('gone');
+    tint();
+    setTimeout(() => $('launch').remove(), 400);
+  }, Math.max(0, 500 - performance.now()));
+}
+setTimeout(endLaunch, 1600);
+// Thanh trạng thái đổi màu theo thanh trên cùng.
+function tint() {
+  document.querySelector('meta[name=theme-color]').content = isFull() || isWide() ? '#000000' : '#c9c8c3';
+}
+
 // ---------- Camera ----------
 function notice(text, button) {
+  if (text) endLaunch();
   $('notice').hidden = !text;
   $('noticeText').textContent = text || '';
   $('noticeBtn').hidden = !button;
@@ -139,8 +159,24 @@ function camera() {
 
 // ---------- Khung ngắm ----------
 // Hai tỉ lệ dọc 3:4 và 9:16: khung ngắm tràn màn hình, hai thanh trên dưới trong suốt, filter và nhóm filter là hai dock bên phải.
-const cramped = matchMedia('(orientation: landscape) and (max-height: 560px)');
-const isFull = () => RATIOS[state.ratio] < 1 && !reviewing() && !cramped.matches;
+// Điện thoại xoay ngang: luôn chụp 16:9, hình cao hết màn hình, mọi nút nằm đè lên.
+const isWide = () => cramped.matches;
+const isFull = () => RATIOS[state.ratio] < 1 && !reviewing() && !isWide();
+const liveRatio = () => (isWide() ? '16:9' : state.ratio);
+
+function layoutWide() {
+  const box = $('finder').getBoundingClientRect(), view = $('view'), c = $('review');
+  const r = reviewing() ? c.width / c.height : RATIOS['16:9'];
+  const w = Math.max(1, Math.min(box.width, box.height * r)), h = w / r, spare = box.width - w;
+  // Chia phần thừa theo bề rộng hai cột nút, để nút che hình ít nhất.
+  const left = document.querySelector('.plate').getBoundingClientRect().right - box.left;
+  const right = box.right - document.querySelector(reviewing() ? '.review-only' : '.live-only').getBoundingClientRect().left;
+  const x = spare > left + right ? left + (spare - left - right) / 2 : spare * left / (left + right);
+  Object.assign(view.style, { width: `${w}px`, height: `${h}px`, top: '', left: `${x}px` });
+  const groups = $('dockGroups').getBoundingClientRect().left - box.left;
+  Object.assign($('stamp').style, { fontSize: `${Math.min(w, h) * STAMP_SCALE}px`, right: `${Math.max(w * 0.06, x + w - groups + 12)}px`, bottom: panel === 'strip' ? '64px' : '116px' });
+  $('docks').style.setProperty('--row', `${Math.min(40, (box.height - 76) / 6)}px`);
+}
 
 function layoutFull() {
   const box = $('finder').getBoundingClientRect(), view = $('view'), r = RATIOS[state.ratio];
@@ -152,6 +188,7 @@ function layoutFull() {
   const floor = document.querySelector('.body').getBoundingClientRect().top - box.top;
   // Vừa khoảng giữa hai thanh thì nằm chính giữa, dài hơn thì chui xuống dưới hai thanh trong suốt.
   const y = h <= floor - bar ? (bar + floor - h) / 2 : spare > 0 ? Math.min(bar, spare) : spare / 2;
+  view.style.left = '';
   view.style.top = `${y}px`;
   $('stamp').style.fontSize = `${w * STAMP_SCALE}px`;
   // Dòng ngày nhích vào để không bị dock và nút đổi camera che (ảnh chụp vẫn in ở góc).
@@ -164,9 +201,10 @@ function layoutFull() {
 }
 
 function layoutView() {
+  if (app.classList.contains('wide')) { layoutWide(); return; }
   if (app.classList.contains('full')) { layoutFull(); return; }
   const box = $('finder').getBoundingClientRect(), view = $('view');
-  view.style.top = $('stamp').style.right = $('stamp').style.bottom = '';
+  view.style.left = view.style.top = $('stamp').style.right = $('stamp').style.bottom = '';
   const c = $('review'), r = reviewing() ? c.width / c.height : RATIOS[state.ratio];
   const gap = reviewing() ? 16 : 0;
   const w = Math.max(1, Math.min(box.width - gap, (box.height - gap) * r));
@@ -186,11 +224,12 @@ function loop() {
   const cam = camera();
   if (!cam) return;
   liveAt = now;
-  const r = RATIOS[state.ratio], dpr = Math.min(devicePixelRatio || 1, 2);
+  const r = RATIOS[liveRatio()], dpr = Math.min(devicePixelRatio || 1, 2);
   const w = Math.min(1080, Math.round($('view').clientWidth * dpr));
   if (w < 2) return;
   const h = Math.round(w / r);
   live.render(cam.src, cam.w, cam.h, w, h, look(), cam.mirror);
+  endLaunch();
 }
 
 // ---------- Chụp ----------
@@ -212,7 +251,7 @@ function capture() {
   const id = Math.max(now, last ? last.id + 1 : 0);
   const p = {
     id, time: now, session: last && now - last.time < SESSION_GAP ? last.session : id,
-    w: cam.w, h: cam.h, mirror: cam.mirror, settings: pick(state), canvas: c,
+    w: cam.w, h: cam.h, mirror: cam.mirror, settings: { ...pick(state), ratio: liveRatio() }, canvas: c,
   };
   store.photos.push(p);
   queue.push(p);
@@ -639,8 +678,8 @@ function lockControls() {
 
 function refresh() {
   app.classList.toggle('full', isFull());
-  // Thanh trạng thái của Safari đổi màu theo thanh trên cùng.
-  document.querySelector('meta[name=theme-color]').content = isFull() ? '#000000' : '#c9c8c3';
+  app.classList.toggle('wide', isWide());
+  if (!launching) tint();
   const lens = LENSES.find(l => l.id === state.lens), level = state[`lens-${lens.id}`];
   $('ratioV').textContent = state.ratio;
   $('timerV').textContent = `${state.timer}s`;
@@ -703,7 +742,7 @@ function playNames() {
   });
 }
 function refreshDock() {
-  if (!app.classList.contains('full')) return;
+  if (!isFull() && !isWide()) return;
   if (dockTab !== state.tab) {
     dockTab = state.tab;
     $('dockFilters').innerHTML = [{ id: '', name: 'Gốc' }, ...CATEGORIES.find(c => c.id === state.tab).filters]
@@ -712,10 +751,10 @@ function refreshDock() {
   for (const b of $('dockFilters').children) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
   for (const b of $('dockGroups').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'adjust' ? panel : state.tab));
 }
-// Chạm hoặc lướt ngón tay dọc danh sách: tới tên nào dùng filter đó.
+// Chạm hoặc lướt ngón tay theo danh sách: tới tên nào dùng filter đó. Xoay ngang thì danh sách nằm ngang.
 const slideFilter = e => {
-  const list = [...$('dockFilters').children], r = list[0].getBoundingClientRect();
-  const id = list[Math.min(list.length - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height)))].dataset.id;
+  const list = [...$('dockFilters').children], wide = isWide();
+  const { id } = (list.find(b => { const r = b.getBoundingClientRect(); return wide ? e.clientX < r.right : e.clientY < r.bottom; }) || list.at(-1)).dataset;
   if (id !== state.filter) { state.filter = id; refresh(); }
 };
 $('dockFilters').addEventListener('pointerdown', e => {
@@ -776,7 +815,7 @@ $('strip').addEventListener('click', e => {
 for (const k of ['strength', 'smoothing', 'grain']) {
   $(k).addEventListener('input', () => { state[k] = +$(k).value; refresh(); });
 }
-$('ratio').addEventListener('click', () => { state.ratio = next(Object.keys(RATIOS), state.ratio); refresh(); });
+$('ratio').addEventListener('click', () => { state.ratio = next(Object.keys(RATIOS).filter(r => r !== '16:9' || reviewing()), state.ratio); refresh(); });
 $('timer').addEventListener('click', () => { state.timer = next([0, 3, 10], state.timer); refresh(); });
 $('date').addEventListener('click', () => { state.date = !state.date; refresh(); });
 $('flip').addEventListener('click', () => {

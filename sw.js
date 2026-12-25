@@ -1,7 +1,7 @@
 // Có mạng thì lấy bản mới nhất, mất mạng thì dùng bản đã lưu.
-const CACHE = 'may-film-v14';
+const CACHE = 'may-film-v15';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/compose.js', 'js/filters.js', 'js/lenses.js', 'js/lut.js', 'js/store.js', 'js/gallery.js', 'js/cull.js', 'js/cameras.js', 'js/sound.js', 'js/install.js', 'js/renderer.js',
-  'fonts/barlow-latin.woff2', 'fonts/barlow-vietnamese.woff2', 'fonts/dseg7.woff2', 'icons/180.png', 'icons/192.png'];
+  'fonts/barlow-latin.woff2', 'fonts/barlow-vietnamese.woff2', 'fonts/dseg7.woff2', 'icons/180.png', 'icons/192.png', 'icons/logo.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

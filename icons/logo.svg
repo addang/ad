@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#350079"/><stop offset=".5" stop-color="#290060"/><stop offset="1" stop-color="#1d0142"/></linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#8f6bc4" stop-opacity=".55"/><stop offset=".5" stop-color="#7a58a8" stop-opacity=".3"/><stop offset="1" stop-color="#8d6fa8" stop-opacity=".45"/></linearGradient>
+    <radialGradient id="ring" gradientUnits="userSpaceOnUse" cx="255" cy="255" r="159"><stop offset=".76" stop-color="#f7f6f3"/><stop offset=".85" stop-color="#e6e5e2"/><stop offset=".89" stop-color="#cfcecb"/><stop offset=".95" stop-color="#d9d8d5"/><stop offset="1" stop-color="#b3b1ae"/></radialGradient>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#050a22"/><stop offset=".55" stop-color="#14202b"/><stop offset="1" stop-color="#1f2f35"/></linearGradient>
+    <linearGradient id="deep" x2="0" y2="1"><stop stop-color="#04050f"/><stop offset="1" stop-color="#17222a"/></linearGradient>
+    <linearGradient id="inner" x2="0" y2="1"><stop stop-color="#23222e"/><stop offset="1" stop-color="#40434c"/></linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="237" cy="228" r="50"><stop stop-color="#3d8dbb"/><stop offset=".45" stop-color="#2f6c95" stop-opacity=".85"/><stop offset="1" stop-color="#1d3344" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="272" y1="242" x2="343" y2="171"><stop stop-color="#f6ecfd"/><stop offset=".3" stop-color="#d9bff0"/><stop offset=".72" stop-color="#8d5cc9"/><stop offset=".93" stop-color="#6d3cb0"/><stop offset="1" stop-color="#a77bdd"/></linearGradient>
+    <linearGradient id="heart" x1=".25" x2=".6" y2="1"><stop stop-color="#ffa0dc"/><stop offset=".45" stop-color="#f45fcb"/><stop offset="1" stop-color="#9a45fa"/></linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="tiny" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+    <mask id="peeled"><rect width="512" height="512" fill="#fff"/><path d="M256 80 262.500 108V216Q262.500 249 296 249H440V80Z" fill="#000"/></mask>
+    <clipPath id="lens"><circle cx="255" cy="255.500" r="122"/></clipPath>
+  </defs>
+  <g mask="url(#peeled)">
+    <circle cx="255" cy="268" r="156" fill="#0d0022" opacity=".6" filter="url(#soft)"/>
+    <circle cx="255" cy="255.500" r="158.500" fill="url(#ring)"/>
+    <circle cx="255" cy="255.500" r="122" fill="url(#glass)"/>
+    <g clip-path="url(#lens)">
+      <circle cx="255" cy="255.500" r="97" fill="url(#deep)"/>
+      <circle cx="255" cy="255.500" r="73" fill="url(#inner)"/>
+      <circle cx="255" cy="255.500" r="56" fill="#1b2430"/>
+      <circle cx="237" cy="228" r="50" fill="url(#glow)"/>
+      <path d="M254 100V218Q254 258 298 258H420" fill="none" stroke="#000" stroke-width="12" opacity=".5" filter="url(#tiny)"/>
+    </g>
+  </g>
+  <path d="M253 97.500Q259 97 264 102L409 243Q414 248 408 249H296Q262.500 249 262.500 216V112Q262.500 102 253 97.500Z" fill="url(#fold)"/>
+  <path d="M397 166C383 152 344 131 344 99C344 79 358 66 374 66C385 66 393 72 397 81C401 72 409 66 420 66C436 66 450 79 450 99C450 131 411 152 397 166Z" fill="url(#heart)"/>
+</svg>

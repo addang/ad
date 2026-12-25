@@ -661,10 +661,45 @@ function buildTabs() {
 }
 
 const ADD = { id: '+', name: 'Nạp bộ filter' };
-const tabFilters = () => groups.find(g => g.id === state.tab)?.filters || [];
+
+// ---------- Filter yêu thích ----------
+// Có sao thì lên đầu nhóm của nó, bỏ sao thì về đúng chỗ cũ; thứ tự còn lại giữ nguyên.
+const FAVORITES = 'may-film-favorites';
+const favorites = new Set();
+try { for (const id of JSON.parse(localStorage.getItem(FAVORITES)) || []) favorites.add(id); } catch { /* dữ liệu hỏng thì bỏ qua */ }
+const tabFilters = () => {
+  const list = groups.find(g => g.id === state.tab)?.filters || [];
+  return [...list.filter(f => favorites.has(f.id)), ...list.filter(f => !favorites.has(f.id))];
+};
+const STAR = svg('<path d="m12 3.200 2.700 5.600 6.100.800-4.500 4.300 1.100 6.100-5.400-3-5.400 3 1.100-6.100-4.500-4.300 6.100-.800z"/>');
+const starLabel = f => `${favorites.has(f.id) ? 'Bỏ yêu thích' : 'Yêu thích'}: ${f.name}`;
+const starButton = f => (f === ADD ? '' : `<button type="button" class="star${favorites.has(f.id) ? ' on' : ''}" data-star="${esc(f.id)}" aria-label="${esc(starLabel(f))}">${STAR}</button>`);
+
+function toggleFavorite(id) {
+  if (!favorites.delete(id)) favorites.add(id);
+  try { localStorage.setItem(FAVORITES, JSON.stringify([...favorites])); } catch { /* chế độ riêng tư */ }
+  const order = tabFilters();
+  for (const box of [$('dockRoll'), $('strip')]) {
+    const items = new Map([...box.querySelectorAll('.item')].map(el => [el.querySelector('[data-star]')?.dataset.star, el]));
+    if (!items.has(id)) continue;
+    const { scrollLeft, scrollTop } = box, before = new Map([...items.values()].map(el => [el, el.getBoundingClientRect()]));
+    const star = items.get(id).querySelector('.star');
+    star.classList.toggle('on', favorites.has(id));
+    star.setAttribute('aria-label', starLabel(FILTERS.get(id)));
+    for (const f of order) box.append(items.get(f.id));
+    box.scrollLeft = scrollLeft;
+    box.scrollTop = scrollTop;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) continue;
+    // Các dòng trượt nhẹ tới chỗ mới, để thấy filter vừa đi đâu.
+    for (const [el, a] of before) {
+      const b = el.getBoundingClientRect(), x = a.left - b.left, y = a.top - b.top;
+      if (x || y) el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    }
+  }
+}
 
 function buildStrip() {
-  const strip = $('strip'), tile = f => `<button type="button" class="film" data-id="${esc(f.id)}">${esc(f.name)}</button>`;
+  const strip = $('strip'), tile = f => `<div class="item"><button type="button" class="film" data-id="${esc(f.id)}">${esc(f.name)}</button>${f.id ? starButton(f) : ''}</div>`;
   // Giữ nguyên ô "Gốc", chỉ thay các ô filter.
   if (!strip.firstElementChild) strip.innerHTML = tile({ id: '', name: 'Gốc' });
   while (strip.children.length > 1) strip.lastElementChild.remove();
@@ -704,7 +739,7 @@ function refresh() {
   $('sliders').hidden = panel !== 'adjust';
   $('lensPanel').hidden = panel !== 'lens';
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'strip' ? state.tab : panel));
-  for (const b of $('strip').children) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
+  for (const b of $('strip').querySelectorAll('[data-id]')) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
   for (const k of ['strength', 'smoothing', 'grain']) {
     $(k).value = state[k];
     $(k).nextElementSibling.textContent = state[k];
@@ -738,7 +773,7 @@ function playNames() {
   const box = $('dockRoll').getBoundingClientRect();
   const visible = [...$('dockRoll').children].filter(b => { const r = b.getBoundingClientRect(); return r.bottom > box.top && r.top < box.bottom && r.right > box.left && r.left < box.right; });
   visible.forEach((b, i) => {
-    const text = b.firstElementChild;
+    const text = b.querySelector('span');
     text.getAnimations().forEach(a => a.cancel());
     text.animate([{ transform: 'perspective(240px) rotateX(-90deg)', opacity: 0 }, { transform: 'perspective(240px) rotateX(0)', opacity: 1 }],
       { duration: 300, delay: i * 45, easing: 'ease-out', fill: 'backwards' });
@@ -749,11 +784,11 @@ function refreshDock() {
   if (dockTab !== state.tab) {
     dockTab = state.tab;
     $('dockRoll').innerHTML = (groups.length ? tabFilters() : [ADD])
-      .map(f => `<button type="button" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><span>${esc(f.name)}</span></button>`).join('');
+      .map(f => `<div class="item">${starButton(f)}<button type="button" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><span>${esc(f.name)}</span></button></div>`).join('');
     $('dockRoll').scrollTo(0, 0);
     dockShape = '';
   }
-  for (const b of $('dockFilters').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
+  for (const b of $('dockFilters').querySelectorAll('[data-id]')) b.setAttribute('aria-pressed', b.dataset.id === state.filter);
   for (const b of $('dockGroups').children) b.setAttribute('aria-pressed', b.dataset.id === (panel === 'adjust' ? panel : state.tab));
 }
 // Danh sách dài thì cuộn. Khi vừa dựng lại hoặc xoay máy, cuộn sẵn tới filter đang chọn.
@@ -778,7 +813,8 @@ function chooseFilter(id) {
 }
 $('dockFilters').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b && chooseFilter(b.dataset.id)) showChosen(true);
+  if (b?.dataset.star) toggleFavorite(b.dataset.star);
+  else if (b && chooseFilter(b.dataset.id)) showChosen(true);
 });
 
 // ---------- Nạp bộ filter ----------
@@ -873,7 +909,8 @@ $('lensLevel').addEventListener('input', () => { state[`lens-${state.lens}`] = +
 $('strip').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (chooseFilter(b.dataset.id)) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  if (b.dataset.star) toggleFavorite(b.dataset.star);
+  else if (chooseFilter(b.dataset.id)) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
 });
 for (const k of ['strength', 'smoothing', 'grain']) {
   $(k).addEventListener('input', () => { state[k] = +$(k).value; refresh(); });

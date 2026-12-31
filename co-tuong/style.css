@@ -41,9 +41,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .phu { background: var(--kem2); color: var(--lam); box-shadow: inset 0 0 0 1.5px var(--ke); }
 
 /* Màn hình chính: tranh dọc */
-#bia { height: 100%; min-height: 540px; background: #e9e8e3; } #bia .khung { position: relative; height: 100%; overflow: hidden; }
-#bia .khung > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 22% 100%; }
-#bia h1 { position: absolute; left: 18px; top: calc(var(--t) + min(var(--H) * .11, 88px)); width: min(40%, var(--H) * .24); }
+#bia { height: 100%; min-height: 540px; background: linear-gradient(#cfe0f2, #c3cf85); } #bia .khung { position: relative; height: 100%; overflow: hidden; }
+#bia .khung > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 45% 0; }
+@media (min-aspect-ratio: 13/20) and (orientation: portrait) { #bia .khung > img { object-position: 50% 12%; } }
+#bia h1 { position: absolute; left: 18px; top: calc(var(--t) + min(var(--H) * .1, 80px)); width: min(41%, var(--H) * .25); }
 #bia h1 img { display: block; width: 100%; height: auto; }
 #bia .tron { position: absolute; left: 12px; top: calc(var(--t) + 12px); color: #23262f; background: #f4f2ecd9; }
 #bia nav { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px calc(var(--b) + 14px); }

@@ -18,6 +18,42 @@ const BOARD_LINES = (() => {
 <g transform="translate(200 220)"><g transform="scale(1 -1)">${w}</g><g transform="scale(-1 1)">${w}</g></g></g>`;
 })();
 const PKEY = c => c ? (c & 8 ? ' kabnrcp'[c & 7] : ' KABNRCP'[c & 7]) : '';
+// Khung luôn dọc. Điện thoại xoay ngang thì xoay bù theo góc máy; máy tính và máy tính bảng chỉ canh giữa khung.
+let XOAY = 0;
+function xep() {
+  const o = screen.orientation, a = typeof window.orientation === 'number' ? window.orientation : o ? o.angle : 90, d = (a + 360) % 360;
+  XOAY = innerWidth > innerHeight && innerHeight < 600 && matchMedia('(pointer: coarse)').matches && (d === 90 || d === 270) ? d : 0;
+  const c = document.documentElement.classList; c.toggle('x90', XOAY === 90); c.toggle('x270', XOAY === 270);
+}
+for (const e of ['resize', 'orientationchange']) addEventListener(e, xep);
+if (screen.orientation) { screen.orientation.addEventListener && screen.orientation.addEventListener('change', xep); try { screen.orientation.lock('portrait').catch(() => {}); } catch (e) {} } // khóa thật được thì càng tốt
+xep();
+// vị trí chạm trong phần tử, tính theo chiều của khung: [x, y, bề ngang]
+function cham(el, e) {
+  const r = el.getBoundingClientRect(), X = e.clientX, Y = e.clientY;
+  return XOAY === 90 ? [r.bottom - Y, X - r.left, r.height] : XOAY === 270 ? [Y - r.top, r.right - X, r.height] : [X - r.left, Y - r.top, r.width];
+}
+// Trình duyệt không cuộn được khung đã xoay bằng ngón tay, nên lúc đó tự cuộn, có quán tính.
+{
+  let el = null, x0, y0, last, t, v = 0, on = false, raf = 0;
+  addEventListener('touchstart', e => {
+    cancelAnimationFrame(raf); el = null; const g = e.target;
+    if (!XOAY || e.touches.length > 1 || g.closest('.ban.mo')) return;
+    el = g.closest('dialog') || g.closest('#may'); x0 = last = e.touches[0].clientX; y0 = e.touches[0].clientY; t = e.timeStamp; v = 0; on = false;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!el || !XOAY) return; const X = e.touches[0].clientX;
+    if (!on) { if (Math.hypot(X - x0, e.touches[0].clientY - y0) < 8) return; on = true; last = X; }
+    if (e.cancelable) e.preventDefault();
+    const d = XOAY === 90 ? last - X : X - last, k = Math.max(1, e.timeStamp - t); el.scrollTop += d; v = .6 * v + .4 * d / k; last = X; t = e.timeStamp;
+  }, { passive: false });
+  const het = e => {
+    const m = el; el = null; if (!m || !on || e.timeStamp - t > 80) return; let p = performance.now();
+    const f = n => { const k = Math.min(40, n - p); p = n; m.scrollTop += v * k; v *= Math.pow(.996, k); if (Math.abs(v) > .03) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f);
+  };
+  addEventListener('touchend', het); addEventListener('touchcancel', het);
+}
+addEventListener('wheel', e => { if (!e.target.closest('#may, dialog')) document.getElementById('may').scrollTop += e.deltaMode ? e.deltaY * 20 : e.deltaY; }, { passive: true }); // lăn chuột ở vùng ngoài khung
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Lưới 40 đơn vị được phóng lên trong khung để quân to, dễ chạm
@@ -93,7 +129,7 @@ class Board {
     this.draw();
   }
   bind() {
-    const s = this.svg, pt = e => { const r = s.getBoundingClientRect(), k = 394 / r.width; return [((e.clientX - r.left) * k + 3 - KX) / KS + 40, ((e.clientY - r.top) * k + (this.num ? -12 : 2) - KY) / KS + 40]; };
+    const s = this.svg, pt = e => { const [a, b, w] = cham(s, e), k = 394 / w; return [(a * k + 3 - KX) / KS + 40, (b * k + (this.num ? -12 : 2) - KY) / KS + 40]; };
     let d = null;
     s.addEventListener('pointerdown', e => {
       if (e.button) return; this.kb = false; s.classList.add('cham'); if (this.lock) { this.o.onLocked && this.o.onLocked(); return; }

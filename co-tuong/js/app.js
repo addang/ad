@@ -61,7 +61,7 @@ function bar(l) { tools = l; $('#nut').innerHTML = l.map((t, i) => `<button clas
 $('#nut').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b && !(G && G.busy)) tools[+b.dataset.i][2](); });
 function enter(g) { // mở màn chơi với buổi g
   G = g; G.ms = G.ms || []; G.p = Brain.pos(G.fen, G.ms); board.flip = !!G.side; board.map.forEach(x => x.remove()); board.map.clear(); board.nums(S().set.so); board.show(); sync(); board.open(false);
-  $('#bia').hidden = $('#nha').hidden = true; $('#choi').hidden = false; scrollTo(0, 0); if (location.hash !== '#m-choi') location.hash = 'm-choi';
+  $('#bia').hidden = $('#nha').hidden = true; $('#choi').hidden = false; $('#may').scrollTop = 0; if (location.hash !== '#m-choi') location.hash = 'm-choi';
 }
 const live = g => G === g && !$('#choi').hidden;
 const good1 = (p, m, o) => { const l = Coach.good(p, m, o); return l[0] === 'hết cờ' ? 'Hết cờ!' : l.length ? Coach.cap1(l.slice(0, 3).join(', ')) + '.' : ''; };
@@ -259,7 +259,7 @@ function chart(g, es) { // khả năng thắng của người chơi theo từng 
   const L = g.all.length || 1, w = 400, h = 84, x = i => 4 + (w - 8) * i / L, y = v => 6 + (h - 12) * (1 - v), pts = [[0, .5], ...Object.keys(g.rv).map(Number).sort((a, b) => a - b).map(i => [i + 1, g.rv[i].w])], d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('');
   return `<svg class="do" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Khả năng thắng của bạn theo từng nước"><rect width="${w}" height="${h}" fill="#f9e4c6"/><path d="${d}L${x(pts[pts.length - 1][0])} ${h}L4 ${h}Z" fill="#24705f" opacity=".22"/><path d="M0 ${h / 2}H${w}" stroke="#b99a6c" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="#24705f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${es.map(i => `<path d="M${x(i + 1)} ${y(g.rv[i].w)}h.01" stroke="#b93230" stroke-width="9" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}<path d="M${x(g.ms.length)} 0V${h}" stroke="#03405c" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
-$('#thay').addEventListener('click', e => { const c = e.target.closest('.do'); if (c && G.to) { const r = c.getBoundingClientRect(); G.to(Math.round((e.clientX - r.left) / r.width * G.all.length)); } });
+$('#thay').addEventListener('click', e => { const c = e.target.closest('.do'); if (c && G.to) { const [x, , w] = cham(c, e); G.to(Math.round(x / w * G.all.length)); } });
 
 // ---------- Lộ trình ----------
 const LES = D.STAGE.flatMap((s, i) => s.l.map(l => ({ ...l, st: i }))), les = id => LES.find(l => l.id === id);
@@ -304,7 +304,7 @@ function home() { location.hash = 'm-' + tab; }
 let tab = 'hoc';
 function route() {
   const h = location.hash.slice(3); if (h === 'choi') { if (G) return; location.replace('#m-hoc'); return; }
-  G = null; $('#choi').hidden = true; const bia = !PAGE[h]; $('#bia').hidden = !bia; $('#nha').hidden = bia; if (bia) { scrollTo(0, 0); return; } tab = h; for (const k in PAGE) { $('#' + k).hidden = k !== tab; const a = $(`.the [href="#m-${k}"]`); a.classList.toggle('o', k === tab); k === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } PAGE[tab](); scrollTo(0, 0);
+  G = null; $('#choi').hidden = true; const bia = !PAGE[h]; $('#bia').hidden = !bia; $('#nha').hidden = bia; if (bia) { $('#may').scrollTop = 0; return; } tab = h; for (const k in PAGE) { $('#' + k).hidden = k !== tab; const a = $(`.the [href="#m-${k}"]`); a.classList.toggle('o', k === tab); k === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } PAGE[tab](); $('#may').scrollTop = 0;
 }
 function boot(hot) {
   $('#chung').innerHTML = PIECE_DEFS; board.svg.querySelector('defs').remove(); Store.load(hot && hot.S); Store.on = () => { if (!G) PAGE[tab](); };

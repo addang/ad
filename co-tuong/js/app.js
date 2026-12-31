@@ -93,7 +93,7 @@ async function puzGo(m) {
   if (alt && !P.x) return solved(g, txt + ' Khác lời giải mẫu nhưng cũng đạt.');
   say({ c: 'cho', h: 'Đang xem nước này' }); const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: 600 }); if (!live(g)) return;
   const n = Coach.mateIn(j.r.s), rv = j.rv;
-  if (P.x && (n || alt)) {
+  if (P.x && (n || alt || g.hm === keyOf(before) + ':' + m)) {
     g.free = true; chime('dung'); say({ c: 'good', h: 'Cách này cũng được', t: `${txt} Khác lời giải mẫu nhưng vẫn ra hết cờ${n > 1 ? ' trong ' + n + ' nước' : ''}. Đánh tiếp xem.` });
     const r = await ask({ k: 'bot', fen: g.fen, ms: g.ms, lv: 7 }); if (!live(g)) return; push(r.m); return turn(g);
   }
@@ -110,8 +110,8 @@ async function puzGo(m) {
 const last = g => { const m = g.ms[g.ms.length - 1], p = Brain.pos(g.fen, g.ms.slice(0, -1)); return X.vi(p, m); };
 async function puzHint() {
   const g = G; if (g.retry) g.retry(); if (board.lock) return; g.hint++; g.miss += g.hint === 2 ? 1 : 0; let m = g.sol[g.ply];
-  if (g.free) { g.busy = true; const r = await ask({ k: 'hint', fen: g.fen, ms: g.ms, t: 500 }); g.busy = false; if (!live(g)) return; m = r.best.m; }
-  const q = m >> 7, n = X.NAME[g.p.bd[q] & 7]; if (g.hint < 2) { board.show([], [{ q }]); say({ h: 'Gợi ý', t: `Nhìn quân ${n} vừa được đánh dấu. Bấm Gợi ý lần nữa để xem nước đi.` }); }
+  if (g.free) { g.busy = true; const r = await ask({ k: 'hint', fen: g.fen, ms: g.ms, t: 900, j: 600 }); g.busy = false; if (!live(g)) return; m = r.best.m; g.hm = keyOf(g.ms) + ':' + m; }
+  const q = m >> 7, n = X.NAME[g.p.bd[q] & 7]; if (g.hint < 2) { board.show([], [{ q }]); say({ h: 'Gợi ý', t: `Quân cần đi là ${n} đang được đánh dấu. Đi tới ô nào thì bạn thử tìm, hoặc bấm Gợi ý lần nữa để hiện mũi tên.` }); }
   else { board.show([{ m }]); say({ h: 'Gợi ý', t: `${X.vi(g.p, m)}: ${Coach.good(g.p, m, { deep: false }).slice(0, 2).join(', ') || 'nước mở đầu của đòn'}.` }); }
 }
 async function showSol() {
@@ -176,10 +176,14 @@ function status(g) { // null hoặc [kết quả với người chơi, lý do]
   let q = 0; for (let i = p.n - 1; i >= 0 && !p.sC[i]; i--) q++; if (q >= 100) return [0, 'Năm mươi nước không ăn quân.'];
   if (g.goal === 'draw' && g.ms.length >= g.n * 2) return [0, `Giữ được ${g.n} nước.`]; return null;
 }
+// Nước do app chỉ (gợi ý, "Nên đi gì?"): nhớ theo đúng thế cờ, và khi người chơi đi theo thì không chấm lại bằng phép tính khác
+const keyOf = ms => ms.join(',');
+function trust(g, ms, r) { const p = Brain.pos(g.fen, ms); g.hi = { key: keyOf(ms), r, j: { best: r.best, r: r.best, rv: Coach.review(p, r.best.m, r.best, r.best, { ply: ms.length }) } }; }
 async function playGo(m) {
   const g = G, before = g.ms.slice(); board.open(false); g.busy = true; push(m); head($('#ten').textContent, sub(g)); const e = status(g);
   if (!e) say({ c: 'cho', h: S().set.noi ? 'Đang xem nước của bạn' : 'Máy đang nghĩ' });
-  const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: g.goal ? 700 : 420 }); if (!live(g)) return; const v = j.rv, n = before.length;
+  const hi = g.hi && g.hi.key === keyOf(before) && g.hi.r.best.m === m ? g.hi.j : null;
+  const j = hi || await ask({ k: 'judge', fen: g.fen, ms: before, m, t: g.goal ? 700 : 420 }); if (!live(g)) return; const v = j.rv, n = before.length;
   let stop = v.g >= 4; if (g.goal === 'win' && j.best.s > 350 && j.r.s < 130 && v.g > 0) { stop = true; if (v.g < 4) { v.c = 'mist'; v.title = 'Bỏ mất thế thắng'; v.best = v.best || { m: j.best.m, vi: X.vi(Brain.pos(g.fen, before), j.best.m), why: '' }; } }
   g.rv[n] = { g: v.g, c: v.c, h: v.title, t: v.text, tip: v.tip, k: v.kind || '', w: +v.win.toFixed(3), l: +v.loss.toFixed(3), b: v.best && v.best.m, bv: v.best && v.best.vi, bw: v.best && v.best.why };
   if (v.g >= 4 && v.best) remember(g, before, m, v);
@@ -188,7 +192,7 @@ async function playGo(m) {
   const o = { c: v.c, h: v.title, t: v.text, tip: v.tip, best: v.best && v.g > 2 ? v.best : null };
   if (stop && S().set.dung) {
     g.busy = false; if (v.reply) board.show([{ m: v.reply, c: 'bad' }]); g.retry = () => { g.re++; g.retry = null; rewind(n); delete g.rv[n]; say({ h: 'Đi lại', t: v.tip || 'Tìm nước khác.' }); board.open(true); };
-    const see = () => { g.re++; g.retry = null; rewind(n); delete g.rv[n]; board.open(true); board.show([{ m: v.best.m }]); say({ h: 'Nước nên đi', t: v.best.vi + (v.best.why ? ': ' + v.best.why : '') + '.' }); };
+    const see = () => { g.re++; g.retry = null; rewind(n); delete g.rv[n]; board.open(true); board.show([{ m: v.best.m }]); trust(g, before, { best: j.best }); say({ h: 'Nước nên đi', t: v.best.vi + (v.best.why ? ': ' + v.best.why : '') + '.' }); };
     return say({ c: v.c, h: v.title, t: v.text, tip: v.tip, btn: [['Đi lại', g.retry, 1], ['Nên đi gì?', see], ['Cứ đi tiếp', () => { g.retry = null; botGo(g, o); }]] });
   }
   botGo(g, S().set.noi ? o : null);
@@ -203,8 +207,9 @@ async function botGo(g, prev) {
   say({ ...(prev || { h: 'Tới lượt bạn' }), may: { vi: it.vi, why: it.why }, warn }); board.open(true); if (nh) board.show([], it.threat.map(x => ({ q: x.q }))); warm(g);
 }
 async function playHint() {
-  const g = G; if (g.over) return; if (g.retry) g.retry(); if (board.lock) return; const n = g.ms.length; if (!g.hi || g.hi.n !== n) { g.busy = true; say({ c: 'cho', h: 'Đang tìm nước hay' }); const r = await ask({ k: 'hint', fen: g.fen, ms: g.ms, t: 900 }); g.busy = false; if (!live(g)) return; g.hi = { n, r, s: 0 }; }
-  const { r } = g.hi; if (!g.hi.s++) { board.show([], [{ q: r.best.m >> 7 }]); say({ h: 'Gợi ý', t: r.h.a + ' Bấm Gợi ý lần nữa để xem nước đi.' }); } else { board.show([{ m: r.best.m }]); say({ h: 'Gợi ý', t: r.h.b }); }
+  const g = G; if (g.over) return; if (g.retry) g.retry(); if (board.lock) return; const ms = g.ms.slice();
+  if (!g.hi || g.hi.key !== keyOf(ms) || !g.hi.r.h) { g.busy = true; board.open(false); say({ c: 'cho', h: 'Đang tìm nước hay' }); const r = await ask({ k: 'hint', fen: g.fen, ms, t: g.goal ? 1500 : 800, j: g.goal ? 800 : 450 }); g.busy = false; if (!live(g)) return; trust(g, ms, r); board.open(true); }
+  const { r } = g.hi; board.show([{ m: r.best.m }]); say({ h: 'Gợi ý: ' + X.vi(g.p, r.best.m), t: r.h.b.replace(/^[^:]*(: )?/, '').replace(/^./, c => c.toUpperCase()) });
 }
 function takeBack() { const g = G; if (g.over) return; if (g.retry) return g.retry(); let n = g.ms.length; do n--; while (n >= 0 && (n + (g.fen.endsWith('b') ? 1 : 0) & 1) !== g.side); if (n < 0) return note('Chưa có nước nào để đi lại.'); g.re++; for (const k in g.rv) if (+k >= n) delete g.rv[k]; rewind(n); head($('#ten').textContent, sub(g)); say({ h: 'Đã lùi một nước' }); board.open(true); }
 function remember(g, ms, m, v) {

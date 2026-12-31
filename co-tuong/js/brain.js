@@ -30,7 +30,11 @@ function run(d) {
   if (d.k === 'bot') { const r = bot(p, d.lv, d.book); if (r) r.it = Co.intent(p, r.m, { ply }); return r; }
   if (d.k === 'judge') return judge(p, d.m, d.t || 600, d.d, ply);
   if (d.k === 'think') { const r = X.search(p, { ms: d.t || 600, depth: d.d || 30, multi: 1 }); return { d: r.depth, best: r[0] ? slim(r[0]) : null }; }
-  if (d.k === 'hint') { const r = X.search(p, { ms: d.t || 900 }), b = slim(r[0]); return { best: b, h: Co.hint(p, b, { ply }) }; }
+  if (d.k === 'hint') { // tìm nước rồi tự chấm lại như chấm nước của người chơi; tính sâu thấy kém thì đổi
+    let b = slim(X.search(p, { ms: d.t || 900 })[0]), sw = 0;
+    for (let i = 0; i < 2; i++) { const j = judge(p, b.m, d.j || 450, 0, ply); b = j.best.m === b.m ? j.best : j.best.s > j.r.s + 15 ? (sw++, j.best) : j.r; if (j.best.m === j.r.m || b === j.r) break; }
+    return { best: b, sw, h: Co.hint(p, b, { ply }) };
+  }
   return null;
 }
 root.Brain = { run, pos, LV }; if (typeof module !== 'undefined') module.exports = root.Brain;

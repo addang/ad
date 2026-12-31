@@ -40,9 +40,9 @@ tên các filter (cuộn và chạm để chọn) và tên các nhóm.
 Xoay ngang điện thoại thì app luôn chụp 16:9 (`layoutWide` trong `js/app.js`). Logo gốc là `icons/icon.svg`;
 `icons/logo.svg` là bản nền trong suốt, `icons/start-*.png` là ảnh khởi động cho iPhone 11.
 
-## Học cờ tướng
+## Đánh cờ cùng Đeng Híu (học cờ tướng)
 
-`co-tuong/` là một app riêng, mở ở `/co-tuong/`: dạy cờ tướng bằng thực chiến. Có 250 thế cờ, 10 biến khai cuộc, 23 thế cờ tàn,
+`co-tuong/` là một app riêng, mở ở `/co-tuong/`: dạy cờ tướng bằng thực chiến. Có 245 thế cờ, 10 biến khai cuộc, 23 thế cờ tàn,
 máy đấu 8 cấp, nhận xét từng nước và sổ lỗi để ôn lại. Không cần build, không cần mạng sau khi tải.
 
 - `js/engine.js`, `js/eval.js`: luật cờ, ký hiệu nước đi tiếng Việt, máy tính nước. `js/worker.js` chạy phần này ở nền.

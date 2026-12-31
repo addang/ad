@@ -61,7 +61,7 @@ function bar(l) { tools = l; $('#nut').innerHTML = l.map((t, i) => `<button clas
 $('#nut').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b && !(G && G.busy)) tools[+b.dataset.i][2](); });
 function enter(g) { // mở màn chơi với buổi g
   G = g; G.ms = G.ms || []; G.p = Brain.pos(G.fen, G.ms); board.flip = !!G.side; board.map.forEach(x => x.remove()); board.map.clear(); board.nums(S().set.so); board.show(); sync(); board.open(false);
-  $('#nha').hidden = true; $('#choi').hidden = false; scrollTo(0, 0); if (location.hash !== '#m-choi') location.hash = 'm-choi';
+  $('#bia').hidden = $('#nha').hidden = true; $('#choi').hidden = false; scrollTo(0, 0); if (location.hash !== '#m-choi') location.hash = 'm-choi';
 }
 const live = g => G === g && !$('#choi').hidden;
 const good1 = (p, m, o) => { const l = Coach.good(p, m, o); return l[0] === 'hết cờ' ? 'Hết cờ!' : l.length ? Coach.cap1(l.slice(0, 3).join(', ')) + '.' : ''; };
@@ -73,56 +73,56 @@ function puzzles(o) { // o: {t, items:[{id,P}], l: bài, quiet: giấu tên th�
   const g = { k: 'puz', ...o, i: 0, clean: 0, seen: new Set() }; load(g, 0);
 }
 function load(g, i) {
-  const { P } = g.items[i]; Object.assign(g, { i, P, fen: P.f, ms: [], side: P.f.endsWith('b') ? 1 : 0, sol: P.m.split(' ').map(X.fromUci), ply: 0, free: false, miss: 0, hint: 0, busy: false, retry: null, base: 0, go: puzGo });
+  const { P } = g.items[i]; Object.assign(g, { i, P, fen: P.f, ms: [], side: P.f.endsWith('b') ? 1 : 0, sol: P.m.split(' ').map(X.fromUci), ply: 0, miss: 0, hint: 0, busy: false, retry: null, base: 0, go: puzGo });
   enter(g); head(g.t, `Thế ${i + 1} trên ${g.items.length}`);
   const c = D.CAT[P.c], tell = c && !g.quiet && !g.seen.has(P.c) && P.c !== 'luyen'; if (tell) g.seen.add(P.c);
   say(P.err ? { h: 'Tìm nước tốt hơn', t: `Ván trước bạn đi ${P.err.v} ở đây. ${P.err.x}` } : { h: puzAsk(P), t: tell ? `${c.t}. ${c.idea}` : g.quiet || !c ? 'Xét các nước chiếu trước, rồi tới nước ăn quân, rồi nước dọa.' : c.t + '.' });
   if (P.err && P.err.p) board.show([{ m: X.fromUci(P.err.p), c: 'bad' }]);
-  bar([['goi', 'Gợi ý', puzHint], ['lai', 'Làm lại', () => { g.retry = null; g.ply = 0; g.free = false; rewind(0); turn(g); say({ h: puzAsk(g.P), t: 'Làm lại từ đầu thế này.' }); }], ['giai', 'Lời giải', showSol]]); turn(g);
+  bar([['goi', 'Gợi ý', puzHint], ['lai', 'Làm lại', () => { g.retry = null; g.ply = 0; rewind(0); turn(g); say({ h: puzAsk(g.P), t: 'Làm lại từ đầu thế này.' }); }], ['giai', 'Lời giải', showSol]]); turn(g);
 }
 function turn(g) { g.base = g.ms.length; g.retry = null; g.busy = false; board.open(true); }
+// Bài học chỉ nhận đúng nước của lời giải. Nước khác: báo ngay, tự trả lại nước vừa đi, rồi mới nói vì sao.
 async function puzGo(m) {
   const g = G, P = g.P; board.open(false); g.busy = true;
-  const txt = good1(g.p, m, { deep: false }), before = g.ms.slice(), exp = g.sol[g.ply], alt = !g.free && (P.a && P.a[g.ply] || '').split(' ').includes(X.uci(m));
-  push(m); if (!g.p.legal().length) return solved(g, txt);
-  if (!g.free && m === exp) {
+  const txt = good1(g.p, m, { deep: false }), before = g.ms.slice(), exp = g.sol[g.ply]; push(m);
+  if (m === exp) {
     if (++g.ply >= g.sol.length) return solved(g, txt);
     chime('dung'); say({ c: 'good', h: 'Đúng rồi', t: txt }); await wait(650); if (!live(g)) return; push(g.sol[g.ply]); if (++g.ply >= g.sol.length) return solved(g, txt);
     say({ c: 'good', h: 'Đúng, tiếp đi', t: `${txt} ${BEN[g.side ^ 1]} đáp ${last(g)}.` }); return turn(g);
   }
-  if (alt && !P.x) return other(g, before, txt);
-  say({ c: 'cho', h: 'Đang xem nước này' }); const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: 600 }); if (!live(g)) return;
-  const n = Coach.mateIn(j.r.s), rv = j.rv;
-  if (P.x && (n || alt || g.hm === keyOf(before) + ':' + m)) {
-    g.free = true; chime('dung'); say({ c: 'good', h: 'Cách này cũng được', t: `${txt} Khác lời giải mẫu${n || alt ? ' nhưng vẫn ép được hết cờ' : ''}${n > 1 ? ' trong ' + n + ' nước' : ''}. Chưa xong đâu, đánh tiếp tới khi hết cờ.` });
-    const r = await ask({ k: 'bot', fen: g.fen, ms: g.ms, lv: 7 }); if (!live(g)) return; push(r.m); return turn(g);
-  }
-  if (!P.x && rv.g <= 1) return P.err ? solved(g, rv.text) : other(g, before, rv.text);
-  chime('sai'); g.miss++; g.retry = () => { rewind(before.length); say({ h: P.x ? 'Tìm lại nước hết cờ' : 'Tìm lại', t: g.miss > 1 ? 'Bí thì bấm Gợi ý.' : 'Quân nào chưa tham gia vào đòn?' }); turn(g); };
-  let t = rv.text, h = 'Chưa đúng', c = 'blun', tip = rv.tip;
-  if (P.x) {
-    const p = Brain.pos(g.fen, before), e = Coach.escape(p, m); c = j.r.s > 400 ? 'inac' : 'blun'; h = j.r.s > 400 ? 'Vẫn hơn, nhưng chưa dứt điểm' : 'Chưa đúng';
-    if (j.r.s > 400 || rv.g < 4 || rv.kind === 'missmate') { t = e ? `${e.chk ? 'Chiếu được, nhưng' : 'Nước này chưa ép được:'} ${BEN[g.side ^ 1]} còn ${e.chk ? `${e.how} được (${e.vi})` : `kịp đi ${e.vi}`}.` : rv.text; tip = e && e.chk ? 'Trước khi chiếu, đếm xem Tướng còn ô nào để chạy và còn quân nào đỡ được.' : 'Nước dứt điểm thường là nước chiếu, hoặc nước dọa mà đối phương không kịp đỡ.'; if (e) board.show([{ m: e.m, c: 'bad' }]); }
-    else if (rv.reply) board.show([{ m: rv.reply, c: 'bad' }]);
-  } else { if (rv.g === 2) { h = 'Chơi được, nhưng còn nước mạnh hơn'; c = 'inac'; } if (rv.reply && rv.g > 2) board.show([{ m: rv.reply, c: 'bad' }]); }
-  g.busy = false; say({ c, h, t, tip, btn: [['Thử lại', g.retry, 1], ['Xem lời giải', showSol]] });
+  if (P.err) return errGo(g, m, before);
+  const vi = last(g), het = !g.p.legal().length, alt = het || (P.a && P.a[g.ply] || '').split(' ').includes(X.uci(m));
+  chime('sai'); if (!alt) g.miss++;
+  say({ c: alt ? 'inac' : 'blun', h: alt ? 'Không phải nước của bài' : 'Sai rồi', t: `${vi} không đúng lời giải. Đang trả lại nước vừa đi.` });
+  const [j] = await Promise.all([alt ? null : ask({ k: 'judge', fen: g.fen, ms: before, m, t: 350 }), wait(1000)]); if (!live(g)) return;
+  rewind(before.length); turn(g); const w = alt ? { t: het ? 'Nước này cũng hết cờ, nhưng bài đang tập cách khác.' : 'Nước này cũng hay, nhưng bài đang tập cách khác.' } : why(g, m, before, j);
+  say({ c: alt ? 'inac' : 'blun', h: `Đã trả lại ${vi}`, t: w.t, tip: g.miss > 1 ? 'Bí thì bấm Gợi ý.' : w.tip });
 }
-// Nước khác cũng hay ở thế giành ưu thế: khen, rồi quay lại đi trọn lời giải. Không bao giờ coi là xong bài giữa chừng.
-function other(g, before, txt) {
-  const m = g.sol[g.ply]; chime('dung'); g.busy = false; g.retry = () => { rewind(before.length); turn(g); board.show([{ m }]); say({ h: `Đi tiếp: ${X.vi(g.p, m)}`, t: 'Theo mũi tên để xem trọn đòn của bài này.' }); };
-  const vi = X.vi(Brain.pos(g.fen, before), m); say({ c: 'good', h: 'Nước này cũng tốt', t: `${txt} Đòn chưa xong. Lời giải của bài đi ${vi}, đi tiếp theo đó để thấy trọn đòn.`, btn: [['Đi tiếp theo bài', g.retry, 1]] });
+// Vì sao nước vừa trả lại không được
+function why(g, m, before, j) {
+  const rv = j.rv, foe = BEN[g.side ^ 1]; if (!g.P.x) return rv.g < 3 ? { t: 'Đi được, nhưng chưa phải nước mạnh nhất ở đây.' } : { t: rv.text, tip: rv.tip };
+  if (Coach.mateIn(j.r.s)) return { t: 'Vẫn ép được hết cờ, nhưng không theo đòn của bài này.' };
+  if (j.r.s > 400 || rv.g < 4 || rv.kind === 'missmate') { const e = Coach.escape(Brain.pos(g.fen, before), m); if (e) return { t: `${e.chk ? 'Chiếu được, nhưng' : 'Nước này chưa ép được:'} ${foe} còn ${e.chk ? `${e.how} được (${e.vi})` : `kịp đi ${e.vi}`}.`, tip: e.chk ? 'Trước khi chiếu, đếm xem Tướng còn ô nào để chạy và còn quân nào đỡ được.' : 'Nước dứt điểm thường là nước chiếu, hoặc nước dọa mà đối phương không kịp đỡ.' }; }
+  return { t: rv.text, tip: rv.tip };
+}
+// Lỗi cũ từ ván của người chơi: nước nào đủ tốt cũng nhận
+async function errGo(g, m, before) {
+  say({ c: 'cho', h: 'Đang xem nước này' }); const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: 600 }); if (!live(g)) return; const rv = j.rv;
+  if (rv.g <= 1) return solved(g, rv.text);
+  chime('sai'); g.miss++; g.retry = () => { rewind(before.length); say({ h: 'Tìm lại', t: g.miss > 1 ? 'Bí thì bấm Gợi ý.' : 'Quân nào chưa tham gia vào đòn?' }); turn(g); };
+  if (rv.reply && rv.g > 2) board.show([{ m: rv.reply, c: 'bad' }]); g.busy = false;
+  say({ c: rv.g === 2 ? 'inac' : 'blun', h: rv.g === 2 ? 'Chơi được, nhưng còn nước mạnh hơn' : 'Chưa đúng', t: rv.text, tip: rv.tip, btn: [['Thử lại', g.retry, 1], ['Xem lời giải', showSol]] });
 }
 // Câu kết khi đi hết lời giải mà chưa hết cờ: nói rõ đang hơn tới đâu
 const gain = P => ` Chưa hết cờ. Bài này chỉ cần giành ưu thế, và ${BEN[P.f.endsWith('b') ? 1 : 0]} đang ${P.v >= 600 ? 'thắng rõ' : P.v >= 250 ? 'hơn rõ' : 'nhỉnh hơn'}.`;
 const last = g => { const m = g.ms[g.ms.length - 1], p = Brain.pos(g.fen, g.ms.slice(0, -1)); return X.vi(p, m); };
-async function puzHint() {
-  const g = G; if (g.retry) g.retry(); if (board.lock) return; g.hint++; g.miss += g.hint === 2 ? 1 : 0; let m = g.sol[g.ply];
-  if (g.free) { g.busy = true; const r = await ask({ k: 'hint', fen: g.fen, ms: g.ms, t: 900, j: 600 }); g.busy = false; if (!live(g)) return; m = r.best.m; g.hm = keyOf(g.ms) + ':' + m; }
+function puzHint() {
+  const g = G; if (g.retry) g.retry(); if (board.lock) return; g.hint++; g.miss += g.hint === 2 ? 1 : 0; const m = g.sol[g.ply];
   const q = m >> 7, n = X.NAME[g.p.bd[q] & 7]; if (g.hint < 2) { board.show([], [{ q }]); say({ h: 'Gợi ý', t: `Quân cần đi là ${n} đang được đánh dấu. Đi tới ô nào thì bạn thử tìm, hoặc bấm Gợi ý lần nữa để hiện mũi tên.` }); }
   else { board.show([{ m }]); say({ h: 'Gợi ý', t: `${X.vi(g.p, m)}: ${Coach.good(g.p, m, { deep: false }).slice(0, 2).join(', ') || 'nước mở đầu của đòn'}.` }); }
 }
 async function showSol() {
-  const g = G; g.miss += 2; g.retry = null; g.busy = true; g.free = false; g.ply = 0; rewind(0); board.open(false); const tx = [];
+  const g = G; g.miss += 2; g.retry = null; g.busy = true; g.ply = 0; rewind(0); board.open(false); const tx = [];
   for (const m of g.sol) { say({ h: 'Lời giải', t: tx.concat(X.vi(g.p, m)).join(', ') + '.' }); tx.push(X.vi(g.p, m)); board.show([{ m, c: g.p.st === g.side ? 'ok' : 'bad' }]); await wait(900); if (!live(g) || g.ply) return; push(m); await wait(450); if (!live(g)) return; }
   g.busy = false; const again = () => { g.ply = 0; g.hint = 0; rewind(0); say({ h: puzAsk(g.P), t: 'Giờ tự đi lại một lần cho nhớ.' }); turn(g); };
   say({ h: 'Lời giải', t: tx.join(', ') + '.', btn: [['Tự đi lại', again, 1], ['Bỏ qua', () => next(g)]] });
@@ -130,7 +130,6 @@ async function showSol() {
 function schedule(o, ok) { o.box = ok ? Math.min((o.box ?? 0) + 1, 6) : 0; o.due = Date.now() + [0, 1, 3, 7, 16, 35, 90][o.box] * DAY; }
 function solved(g, txt) {
   const { id, P } = g.items[g.i], ok = !g.miss, het = !g.p.legal().length;
-  if (P.x && !het) return turn(g); // thế sát pháp chỉ xong khi đối phương thật sự hết nước đi
   if (!het && !P.err) txt += gain(P); chime('xong'); g.busy = false; g.retry = null; if (ok) g.clean++;
   if (P.err) { const e = S().err.find(x => x.id === P.err.id); if (e) { schedule(e, ok); e.t2 = Date.now(); if (e.box > 4) S().err = S().err.filter(x => x !== e); } }
   else { const o = S().puz[id] || (S().puz[id] = { ok: 0, miss: 0 }); o.ok++; if (!ok) { o.miss++; o.r = 1; } o.t = Date.now(); schedule(o, ok); if (o.box > 4) o.r = 0; }
@@ -305,12 +304,12 @@ function home() { location.hash = 'm-' + tab; }
 let tab = 'hoc';
 function route() {
   const h = location.hash.slice(3); if (h === 'choi') { if (G) return; location.replace('#m-hoc'); return; }
-  G = null; tab = PAGE[h] ? h : 'hoc'; $('#choi').hidden = true; $('#nha').hidden = false; for (const k in PAGE) { $('#' + k).hidden = k !== tab; const a = $(`.the [href="#m-${k}"]`); a.classList.toggle('o', k === tab); k === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } PAGE[tab](); scrollTo(0, 0);
+  G = null; $('#choi').hidden = true; const bia = !PAGE[h]; $('#bia').hidden = !bia; $('#nha').hidden = bia; if (bia) { scrollTo(0, 0); return; } tab = h; for (const k in PAGE) { $('#' + k).hidden = k !== tab; const a = $(`.the [href="#m-${k}"]`); a.classList.toggle('o', k === tab); k === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } PAGE[tab](); scrollTo(0, 0);
 }
 function boot(hot) {
   $('#chung').innerHTML = PIECE_DEFS; board.svg.querySelector('defs').remove(); Store.load(hot && hot.S); Store.on = () => { if (!G) PAGE[tab](); };
-  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = IC.cai; $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
-  const f = ['noi', 'dung', 'nhac', 'so', 'tieng']; $('#mo-cai').onclick = () => { f.forEach(k => $('#s-' + k).checked = S().set[k]); $('#cai').showModal(); }; f.forEach(k => $('#s-' + k).onchange = e => { S().set[k] = e.target.checked; S().set.t = Date.now(); Store.save(); });
+  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
+  const f = ['noi', 'dung', 'nhac', 'so', 'tieng']; $('#mo-cai').onclick = $('#mo-cai2').onclick = () => { f.forEach(k => $('#s-' + k).checked = S().set[k]); $('#cai').showModal(); }; f.forEach(k => $('#s-' + k).onchange = e => { S().set[k] = e.target.checked; S().set.t = Date.now(); Store.save(); });
   addEventListener('hashchange', route); route();
 }
 try { window.claude?.hot?.snapshot?.(() => ({ S: S() })); } catch (_) {}

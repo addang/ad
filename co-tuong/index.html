@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Học cờ tướng</title>
+<title>Đánh cờ cùng Đeng Híu</title>
 <meta name="claude:search" content="App học cờ tướng (xiangqi, Chinese chess) bằng thực chiến, tiếng Việt. Giải thế chiếu hết, tập khai cuộc, đánh cờ tàn và đấu với máy 8 cấp; mỗi nước đi được nhận xét đúng sai kèm lời khuyên. Bàn cờ khung hoa sen xanh đậm, quân gỗ chữ Khải nổi khối, có sổ lỗi để ôn lại.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#03405c">
@@ -13,8 +13,14 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="chung"></defs></svg>
-<main id="nha">
-  <header class="dau"><div class="trong"><h1>Học cờ tướng</h1><button class="tron" id="mo-cai" aria-label="Cài đặt"></button></div></header>
+<main id="bia"><div class="khung">
+  <img src="img/tien-ong.webp" width="1080" height="1960" alt="Tranh thủy mặc: tiên ông áo trắng ngồi một mình bên bàn cờ tướng trong rừng trúc dưới trăng" onerror="this.remove()">
+  <h1><span>Đánh</span> <span>cờ</span> <span>cùng</span> <b>Đeng</b> <b>Híu</b></h1>
+  <button class="tron" id="mo-cai2" aria-label="Cài đặt"></button>
+  <nav aria-label="Menu chính"><a class="chinh" href="#m-hoc">Học</a><a class="phu" href="#m-dau">Đấu với máy</a><a class="phu" href="#m-on">Ôn tập</a></nav>
+</div></main>
+<main id="nha" hidden>
+  <header class="dau"><div class="trong"><a class="tron" href="#m-bia" id="ve-bia" aria-label="Về màn hình chính"></a><h1>Đánh cờ cùng Đeng Híu</h1><button class="tron" id="mo-cai" aria-label="Cài đặt"></button></div></header>
   <section id="hoc" class="trang"></section>
   <section id="dau" class="trang" hidden></section>
   <section id="on" class="trang" hidden></section>

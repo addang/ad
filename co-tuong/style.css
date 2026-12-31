@@ -17,8 +17,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .dau { background: var(--lam); color: var(--kem); padding-top: env(safe-area-inset-top, 0px); }
 .dau::after { content: ''; display: block; height: 24px; background: var(--hoi) center/30px 24px repeat-x var(--lam); }
 .dau .trong { display: flex; align-items: center; gap: 8px; max-width: 1120px; margin: auto; padding: 6px max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px)); min-height: 56px; }
-#nha .dau .trong { padding-left: 20px; }
-.dau h1 { flex: 1; font-size: 28px; }
+.dau h1 { flex: 1; font-size: clamp(20px, 5.9vw, 28px); }
 .tron { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .tron svg, .hang svg { width: 24px; height: 24px; }
 .ten { flex: 1; text-align: center; } .ten h2 { font-size: 20px; } .ten p { font-size: 14px; color: #cfe0dc; }
@@ -29,6 +28,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .chinh, .phu { min-height: 48px; padding: 10px 20px; border-radius: 10px; font-weight: 700; text-align: center; }
 .chinh { background: var(--san); color: #fff; box-shadow: inset 0 -3px 0 #8d2224; } .chinh:active { transform: translateY(1px); }
 .phu { background: var(--kem2); color: var(--lam); box-shadow: inset 0 0 0 1.5px var(--ke); }
+
+/* Màn hình chính: tranh dọc */
+#bia { background: #e9e8e3; } #bia .khung { position: relative; height: 100vh; height: 100dvh; min-height: 540px; max-width: calc(max(100dvh, 540px) * .551); margin: auto; overflow: hidden; }
+@media (max-aspect-ratio: 7/10) { #bia .khung { max-width: none; } }
+#bia img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 22% 100%; }
+#bia h1 { position: absolute; left: 20px; top: calc(env(safe-area-inset-top, 0px) + min(15dvh, 118px)); color: #23262f; font-size: clamp(22px, 3.7dvh, 32px); line-height: 1.12; }
+#bia h1 span, #bia h1 b { display: block; } #bia h1 b { font-size: 1.75em; line-height: 1; color: #a8322a; } #bia h1 span + b { margin-top: 6px; }
+#bia .tron { position: absolute; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); color: #23262f; background: #f4f2ecd9; }
+#bia nav { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+#bia nav a { text-decoration: none; display: grid; place-items: center; } #bia nav .chinh { grid-column: 1 / -1; font-size: 18px; min-height: 52px; } #bia nav .phu { background: #f7f4edf2; }
 
 /* Trang học */
 .tiep { display: grid; gap: 20px; align-items: center; justify-items: center; text-align: center; }

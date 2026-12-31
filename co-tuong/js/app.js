@@ -16,15 +16,26 @@ async function ask(d) {
   if (W) { const r = await new Promise(f => { const id = ++wid; wq.set(id, f); W.postMessage({ ...d, id }); }); if (!r || !r.err) return r; if (r.err !== 'worker') console.error(r.err); }
   await wait(30); return Brain.run({ ...d, t: Math.min(d.t || 400, 400) });
 }
-// ---------- Tiếng gỗ ----------
+// ---------- Âm thanh: tiếng gỗ khi đặt quân, chuông khi đúng, tiếng trầm khi sai ----------
 let AC = null;
+function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (_) {} return AC; }
+for (const e of ['pointerup', 'click', 'keydown']) addEventListener(e, () => S().set.tieng && audio(), { passive: true }); // iPhone chỉ cho phát tiếng sau khi chạm
 function tock(cap) {
-  if (!S().set.tieng) return; try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const t = AC.currentTime, n = AC.sampleRate * .09 | 0, b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0);
+  if (!S().set.tieng || !audio()) return; try {
+    const n = AC.sampleRate * .09 | 0, b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0);
     for (let i = 0; i < n; i++) { const x = i / AC.sampleRate; a[i] = (Math.sin(6.283 * (cap ? 330 : 480) * x) * .6 + Math.sin(6.283 * (cap ? 870 : 1240) * x) * .3 + (Math.random() - .5) * .5 * Math.exp(-x * 500)) * Math.exp(-x * (cap ? 48 : 70)); }
-    const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = .35; s.buffer = b; s.connect(g).connect(AC.destination); s.start(t);
+    const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = .35; s.buffer = b; s.connect(g).connect(AC.destination); s.start();
   } catch (_) {}
 }
+// Mỗi nốt: [tần số, lúc bắt đầu, độ dài, âm lượng]
+const NOTE = { dung: [[659, 0, .35, .2], [988, .1, .5, .2]], xong: [[523, 0, .3, .18], [659, .1, .3, .18], [784, .2, .35, .18], [1047, .3, .75, .2]], sai: [[233, 0, .2, .26], [165, .17, .42, .28]] };
+function tune(ac, k, t) {
+  for (const [f, at, len, v] of NOTE[k]) for (const [mul, vol] of k === 'sai' ? [[1, 1], [2, .5], [3, .3]] : [[1, 1], [2, .3], [3, .1]]) {
+    const o = ac.createOscillator(), g = ac.createGain(), s = t + at; o.type = k === 'sai' ? 'triangle' : 'sine'; o.frequency.setValueAtTime(f * mul, s); if (k === 'sai') o.frequency.exponentialRampToValueAtTime(f * mul * .9, s + len);
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v * vol, s + .012); g.gain.exponentialRampToValueAtTime(.0005, s + len); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + len + .02);
+  }
+}
+function chime(k) { if (S().set.tieng && audio()) try { tune(AC, k, AC.currentTime + .09); } catch (_) {} } // chờ một nhịp cho dứt tiếng đặt quân
 
 // ---------- Màn chơi dùng chung ----------
 let G = null; // buổi đang chơi: {k, fen, ms, p, side, ...}
@@ -77,18 +88,18 @@ async function puzGo(m) {
   push(m); if (!g.p.legal().length) return solved(g, txt);
   if (!g.free && m === exp) {
     if (++g.ply >= g.sol.length) return solved(g, txt);
-    say({ c: 'good', h: 'Đúng rồi', t: txt }); await wait(650); if (!live(g)) return; push(g.sol[g.ply]); if (++g.ply >= g.sol.length) return solved(g, txt);
+    chime('dung'); say({ c: 'good', h: 'Đúng rồi', t: txt }); await wait(650); if (!live(g)) return; push(g.sol[g.ply]); if (++g.ply >= g.sol.length) return solved(g, txt);
     say({ c: 'good', h: 'Đúng, tiếp đi', t: `${txt} ${BEN[g.side ^ 1]} đáp ${last(g)}.` }); return turn(g);
   }
   if (alt && !P.x) return solved(g, txt + ' Khác lời giải mẫu nhưng cũng đạt.');
   say({ c: 'cho', h: 'Đang xem nước này' }); const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: 600 }); if (!live(g)) return;
   const n = Coach.mateIn(j.r.s), rv = j.rv;
   if (P.x && (n || alt)) {
-    g.free = true; say({ c: 'good', h: 'Cách này cũng được', t: `${txt} Khác lời giải mẫu nhưng vẫn ra hết cờ${n > 1 ? ' trong ' + n + ' nước' : ''}. Đánh tiếp xem.` });
+    g.free = true; chime('dung'); say({ c: 'good', h: 'Cách này cũng được', t: `${txt} Khác lời giải mẫu nhưng vẫn ra hết cờ${n > 1 ? ' trong ' + n + ' nước' : ''}. Đánh tiếp xem.` });
     const r = await ask({ k: 'bot', fen: g.fen, ms: g.ms, lv: 7 }); if (!live(g)) return; push(r.m); return turn(g);
   }
   if (!P.x && rv.g <= 1) return solved(g, rv.text + (P.err ? '' : ' Khác lời giải mẫu nhưng máy cũng đánh giá cao.'));
-  g.miss++; g.retry = () => { rewind(before.length); say({ h: P.x ? 'Tìm lại nước hết cờ' : 'Tìm lại', t: g.miss > 1 ? 'Bí thì bấm Gợi ý.' : 'Quân nào chưa tham gia vào đòn?' }); turn(g); };
+  chime('sai'); g.miss++; g.retry = () => { rewind(before.length); say({ h: P.x ? 'Tìm lại nước hết cờ' : 'Tìm lại', t: g.miss > 1 ? 'Bí thì bấm Gợi ý.' : 'Quân nào chưa tham gia vào đòn?' }); turn(g); };
   let t = rv.text, h = 'Chưa đúng', c = 'blun', tip = rv.tip;
   if (P.x) {
     const p = Brain.pos(g.fen, before), e = Coach.escape(p, m); c = j.r.s > 400 ? 'inac' : 'blun'; h = j.r.s > 400 ? 'Vẫn hơn, nhưng chưa dứt điểm' : 'Chưa đúng';
@@ -112,7 +123,7 @@ async function showSol() {
 }
 function schedule(o, ok) { o.box = ok ? Math.min((o.box ?? 0) + 1, 6) : 0; o.due = Date.now() + [0, 1, 3, 7, 16, 35, 90][o.box] * DAY; }
 function solved(g, txt) {
-  const { id, P } = g.items[g.i], ok = !g.miss; g.busy = false; g.retry = null; if (ok) g.clean++;
+  const { id, P } = g.items[g.i], ok = !g.miss; chime('xong'); g.busy = false; g.retry = null; if (ok) g.clean++;
   if (P.err) { const e = S().err.find(x => x.id === P.err.id); if (e) { schedule(e, ok); e.t2 = Date.now(); if (e.box > 4) S().err = S().err.filter(x => x !== e); } }
   else { const o = S().puz[id] || (S().puz[id] = { ok: 0, miss: 0 }); o.ok++; if (!ok) { o.miss++; o.r = 1; } o.t = Date.now(); schedule(o, ok); if (o.box > 4) o.r = 0; }
   learned(); Store.save(); const end = g.i + 1 >= g.items.length;
@@ -137,11 +148,11 @@ async function openStep(intro) {
   board.open(true); board.show(g.pass === 1 ? [{ m }] : []);
 }
 async function openGo(m) {
-  const g = G, i = g.ms.length, exp = g.sol[i], before = g.ms.slice(); if (m === exp) { g.ok = g.o.c[i] || ''; g.bad = 0; push(m); return openStep(); }
-  if (g.pass === 1) { board.open(true); board.show([{ m: exp }]); return note('Lượt này đi theo mũi tên đã nhé.'); }
+  const g = G, i = g.ms.length, exp = g.sol[i], before = g.ms.slice(); if (m === exp) { g.ok = g.o.c[i] || ''; g.bad = 0; push(m); chime('dung'); return openStep(); }
+  if (g.pass === 1) { board.open(true); board.show([{ m: exp }]); chime('sai'); return note('Lượt này đi theo mũi tên đã nhé.'); }
   board.open(false); g.busy = true; push(m); g.miss++; g.bad++; say({ c: 'cho', h: 'Đang xem nước này' }); const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: 500 }); if (!live(g)) return; g.busy = false;
   g.retry = () => { rewind(before.length); say({ h: 'Nhớ lại xem', t: g.o.c[i] || '' }); board.open(true); if (g.bad > 1) board.show([{ m: exp }]); g.retry = null; };
-  const okm = j.rv.g <= 2; if (!okm && j.rv.reply) board.show([{ m: j.rv.reply, c: 'bad' }]);
+  chime('sai'); const okm = j.rv.g <= 2; if (!okm && j.rv.reply) board.show([{ m: j.rv.reply, c: 'bad' }]);
   say({ c: okm ? 'ok' : j.rv.c, h: okm ? 'Chơi được, nhưng bài này đi khác' : j.rv.title, t: j.rv.text, tip: okm ? 'Trong ván thật bạn cứ dùng. Giờ tập cho thuộc biến mẫu.' : j.rv.tip, btn: [['Thử lại', g.retry, 1]] });
 }
 function openEnd(may) {
@@ -175,6 +186,7 @@ async function playGo(m) {
   g.rv[n] = { g: v.g, c: v.c, h: v.title, t: v.text, tip: v.tip, k: v.kind || '', w: +v.win.toFixed(3), l: +v.loss.toFixed(3), b: v.best && v.best.m, bv: v.best && v.best.vi, bw: v.best && v.best.why };
   if (v.g >= 4 && v.best) remember(g, before, m, v);
   if (e) { g.busy = false; return over(g, e[0], e[1]); }
+  if (S().set.noi || stop && S().set.dung) chime(stop || v.g > 2 ? 'sai' : 'dung');
   const o = { c: v.c, h: v.title, t: v.text, tip: v.tip, best: v.best && v.g > 2 ? v.best : null };
   if (stop && S().set.dung) {
     g.busy = false; if (v.reply) board.show([{ m: v.reply, c: 'bad' }]); g.retry = () => { g.re++; g.retry = null; rewind(n); delete g.rv[n]; say({ h: 'Đi lại', t: v.tip || 'Tìm nước khác.' }); board.open(true); };
@@ -202,7 +214,7 @@ function remember(g, ms, m, v) {
   if (!e) S().err.unshift(e = { id, f, b: X.uci(v.best.m), n: 0 }); Object.assign(e, { p: X.uci(m), v: X.vi(p, m), x: v.text, k: v.kind || 'quiet', t: Date.now(), t2: Date.now(), box: 0, due: Date.now() }); e.n++; S().err = S().err.slice(0, 80); Store.save();
 }
 function over(g, r, why) {
-  g.over = true; g.busy = false; g.retry = null; board.open(false); S().cur = null; learned();
+  g.over = true; g.busy = false; g.retry = null; board.open(false); S().cur = null; learned(); const win = g.goal === 'draw' ? r >= 0 : r > 0; if (win) chime('xong'); else if (r < 0 || g.goal) chime('sai');
   if (g.goal) {
     const ok = g.goal === 'win' ? r > 0 : r >= 0, again = () => playGame({ goal: g.goal, n: g.n, fen: g.fen, lv: g.lv, side: g.side, l: g.l, eid: g.eid, q: g.q, t: g.t, i: g.i }); Store.save();
     if (!ok) return say({ c: 'blun', h: g.goal === 'win' ? (r ? 'Thua mất rồi' : 'Hòa, chưa thắng được') : 'Để thua mất', t: why, tip: g.i, btn: [['Đánh lại thế này', again, 1], ['Về trang chính', home]] });

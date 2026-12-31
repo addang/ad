@@ -6,7 +6,8 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC = { lui: ic('<path d="M15 5l-7 7 7 7"/>'), lat: ic('<path d="M7 4v15M4 7l3-3 3 3M17 20V5M14 17l3 3 3-3"/>'), cai: ic('<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>'),
   goi: ic('<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-.8 1-.8 1.8h-5.4c0-.8-.2-1.3-.8-1.8z"/>'), lai: ic('<path d="M5 9h9a5 5 0 0 1 0 10H9M5 9l4-4M5 9l4 4"/>'), giai: ic('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>'), thua: ic('<path d="M6 21V4h11l-2.5 4L17 12H6"/>'),
-  ke: ic('<path d="M9 5l7 7-7 7"/>'), dau: ic('<path d="M18 5l-7 7 7 7M6 5v14"/>'), cuoi: ic('<path d="M6 5l7 7-7 7M18 5v14"/>'), v: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>') };
+  sach: ic('<path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13"/>'), kiem: ic('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'), on: ic('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3M3.5 3.8v4.5H8M12 7.5V12l3 2"/>'),
+  xuong: ic('<path d="M5 9l7 7 7-7"/>'), len: ic('<path d="M5 15l7-7 7 7"/>'), ke: ic('<path d="M9 5l7 7-7 7"/>'), dau: ic('<path d="M18 5l-7 7 7 7M6 5v14"/>'), cuoi: ic('<path d="M6 5l7 7-7 7M18 5v14"/>'), v: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>') };
 const disc = (k, dim) => `<svg viewBox="-20 -20 43 45" aria-hidden="true"${dim ? ' style="opacity:.55"' : ''}>${pieceSVG(k)}</svg>`;
 
 // ---------- Máy tính nước ----------
@@ -273,12 +274,20 @@ const what = l => l.k === 'puz' ? `${l.ids.length} thế cờ` : l.k === 'open' 
 const SIGN = 'KPRCpNBAcrk';
 function preview(l) { const p = l.k === 'puz' ? D.PUZ[l.ids[0]].f : l.k === 'end' ? D.END[l.ids[0]].f : X.START, q = new X.Pos(p); if (l.k === 'open') D.OPN[l.ids[0]].m.split(' ').slice(0, 9).forEach(m => q.make(X.fromUci(m))); return [q, l.k === 'end' ? D.END[l.ids[0]].s : l.k === 'open' ? D.OPN[l.ids[0]].s : l.k === 'puz' && p.endsWith('b') ? 1 : 0]; }
 function mini(host, p, flip) { const b = new Board(host, { mini: true }); b.flip = !!flip; b.set(p); }
+// Trượt trang tới vị trí y rồi dừng khớp; chạm hoặc lăn chuột là nhường ngay cho người dùng.
+let trId = 0;
+function truot(y) {
+  const m = $('#may'), a = m.scrollTop, b = Math.min(y, m.scrollHeight - m.clientHeight); cancelAnimationFrame(trId); if (still.matches) { m.scrollTop = b; return; }
+  const T = 560; let t0 = 0; const f = t => { t0 = t0 || t; const k = Math.min(1, (t - t0) / T), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2; m.scrollTop = a + (b - a) * e; if (k < 1) trId = requestAnimationFrame(f); }; trId = requestAnimationFrame(f);
+}
+for (const e of ['touchstart', 'wheel', 'hashchange']) addEventListener(e, () => cancelAnimationFrame(trId), { passive: true });
 function pageHoc() {
   const l = now(), st = D.STAGE[l.st], c = S().cur, n = LES.filter(x => S().done[x.id]).length;
-  $('#hoc').innerHTML = `<div class="tiep"><button class="xem" aria-label="Vào bài ${esc(l.t)}"></button><div><h2>${esc(l.t)}</h2><p>${esc(st.d)} ${esc(what(l))}.</p><div class="dong"><button class="chinh" id="vao">${n ? 'Học tiếp' : 'Vào bài đầu tiên'}</button>${c ? '<button class="phu" id="dang">Đánh nốt ván dở</button>' : ''}</div></div></div>
-  <div class="lo">${D.STAGE.map((s, i) => { const ls = LES.filter(x => x.st === i), d = ls.filter(x => S().done[x.id]).length; return `<details class="chang${d === ls.length ? ' xong' : ''}"${i === l.st ? ' open' : ''}><summary>${disc(SIGN[i], !d && i !== l.st)}<div><h3>${esc(s.t)}</h3><p class="nho">${esc(s.d)}</p></div><b>${d === ls.length ? 'Xong' : d + '/' + ls.length}</b></summary><ul>${ls.map(x => `<li><button class="bai${S().done[x.id] ? ' x' : ''}${x.id === l.id ? ' moi' : ''}" data-l="${x.id}"><span><b>${esc(x.t)}</b><small>${esc(what(x))}${x.k === 'puz' && S().done[x.id] ? `, đúng ngay ${S().done[x.id].s}` : ''}</small></span><i>${IC.v}</i></button></li>`).join('')}</ul></details>`; }).join('')}</div>`;
+  $('#hoc').innerHTML = `<div class="tiep"><button class="xem" aria-label="Vào bài ${esc(l.t)}"></button><div><h2>${esc(l.t)}</h2><p>${esc(st.d)} ${esc(what(l))}.</p><div class="dong"><button class="chinh" id="vao">${n ? 'Luyện tiếp' : 'Bắt đầu luyện'}</button><button class="phu" id="chon">Chọn bài ${IC.xuong}</button>${c ? '<button class="phu" id="dang">Đánh nốt ván dở</button>' : ''}</div></div></div>
+  <div class="ds"><div class="ds-dau"><h2 id="ds-ten" tabindex="-1">Chọn bài</h2><button class="tron" id="ve-dau" aria-label="Về đầu trang">${IC.len}</button></div><div class="lo">${D.STAGE.map((s, i) => { const ls = LES.filter(x => x.st === i), d = ls.filter(x => S().done[x.id]).length; return `<details class="chang${d === ls.length ? ' xong' : ''}"${i === l.st ? ' open' : ''}><summary>${disc(SIGN[i], !d && i !== l.st)}<div><h3>${esc(s.t)}</h3><p class="nho">${esc(s.d)}</p></div><b>${d === ls.length ? 'Xong' : d + '/' + ls.length}</b></summary><ul>${ls.map(x => `<li><button class="bai${S().done[x.id] ? ' x' : ''}${x.id === l.id ? ' moi' : ''}" data-l="${x.id}"><span><b>${esc(x.t)}</b><small>${esc(what(x))}${x.k === 'puz' && S().done[x.id] ? `, đúng ngay ${S().done[x.id].s}` : ''}</small></span><i>${IC.v}</i></button></li>`).join('')}</ul></details>`; }).join('')}</div></div>`;
   const [p, f] = preview(l); mini($('#hoc .xem'), p, f); $('#hoc .xem').onclick = $('#vao').onclick = () => start(l); if (c) $('#dang').onclick = () => playGame({ ...c });
   $('#hoc').onclick = e => { const b = e.target.closest('[data-l]'); if (b) start(les(b.dataset.l)); };
+  $('#chon').onclick = () => { const m = $('#may'), d = $('.ds'); let y = 0; for (let e = d; e && e !== m; e = e.offsetParent) y += e.offsetTop; truot(y); $('#ds-ten').focus({ preventScroll: true }); }; $('#ve-dau').onclick = () => truot(0);
 }
 function pageDau() {
   const s = S(), lv = 'pnbacrkK'; $('#dau').innerHTML = `${s.cur ? '<div class="muc"><h2>Ván đang dở</h2><button class="chinh" id="dau-tiep">Đánh tiếp</button></div>' : ''}
@@ -308,7 +317,7 @@ function route() {
 }
 function boot(hot) {
   $('#chung').innerHTML = PIECE_DEFS; board.svg.querySelector('defs').remove(); Store.load(hot && hot.S); Store.on = () => { if (!G) PAGE[tab](); };
-  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
+  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; document.querySelectorAll('.the a').forEach(a => { a.innerHTML = `<span>${IC[a.dataset.i]}${a.textContent}</span>`; }); $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
   const f = ['noi', 'dung', 'nhac', 'so', 'tieng']; $('#mo-cai').onclick = $('#mo-cai2').onclick = () => { f.forEach(k => $('#s-' + k).checked = S().set[k]); $('#cai').showModal(); }; f.forEach(k => $('#s-' + k).onchange = e => { S().set[k] = e.target.checked; S().set.t = Date.now(); Store.save(); });
   addEventListener('hashchange', route); route();
 }

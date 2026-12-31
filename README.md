@@ -39,3 +39,15 @@ tên các filter (cuộn và chạm để chọn) và tên các nhóm.
 
 Xoay ngang điện thoại thì app luôn chụp 16:9 (`layoutWide` trong `js/app.js`). Logo gốc là `icons/icon.svg`;
 `icons/logo.svg` là bản nền trong suốt, `icons/start-*.png` là ảnh khởi động cho iPhone 11.
+
+## Học cờ tướng
+
+`co-tuong/` là một app riêng, mở ở `/co-tuong/`: dạy cờ tướng bằng thực chiến. Có 250 thế cờ, 10 biến khai cuộc, 23 thế cờ tàn,
+máy đấu 8 cấp, nhận xét từng nước và sổ lỗi để ôn lại. Không cần build, không cần mạng sau khi tải.
+
+- `js/engine.js`, `js/eval.js`: luật cờ, ký hiệu nước đi tiếng Việt, máy tính nước. `js/worker.js` chạy phần này ở nền.
+- `js/coach.js`: diễn giải nước đi đúng sai thành lời. `js/brain.js`: chấm nước, chọn nước theo cấp.
+- `js/data.js`: thế cờ và nước đi rút từ sách "Cờ tướng nhập môn" (Chu Bảo Vị, Đàm Hưng dịch), đã chạy lại bằng máy;
+  lời giảng viết riêng, không chép văn của sách.
+- `js/board.js`, `js/pieces.js`: bàn cờ và quân cờ SVG. Khung bàn cờ là ảnh người dùng cung cấp.
+- `js/store.js`: tiến độ lưu trong máy (localStorage `co-tuong-v1`).

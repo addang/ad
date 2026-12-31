@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Học cờ tướng</title>
+<meta name="claude:search" content="App học cờ tướng (xiangqi, Chinese chess) bằng thực chiến, tiếng Việt. Giải thế chiếu hết, tập khai cuộc, đánh cờ tàn và đấu với máy 8 cấp; mỗi nước đi được nhận xét đúng sai kèm lời khuyên. Bàn cờ khung hoa sen xanh đậm, quân gỗ chữ Khải nổi khối, có sổ lỗi để ôn lại.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03405c">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="chung"></defs></svg>
+<main id="nha">
+  <header class="dau"><div class="trong"><h1>Học cờ tướng</h1><button class="tron" id="mo-cai" aria-label="Cài đặt"></button></div></header>
+  <section id="hoc" class="trang"></section>
+  <section id="dau" class="trang" hidden></section>
+  <section id="on" class="trang" hidden></section>
+  <nav class="the" aria-label="Mục chính"><a href="#m-hoc">Học</a><a href="#m-dau">Đấu với máy</a><a href="#m-on">Ôn tập</a></nav>
+</main>
+<main id="choi" hidden>
+  <header class="dau"><div class="trong"><button class="tron" id="lui" aria-label="Thoát bài"></button><div class="ten"><h2 id="ten"></h2><p id="phu"></p></div><button class="tron" id="lat" aria-label="Lật bàn cờ"></button></div></header>
+  <div class="san"><div id="ban"></div>
+    <div class="canh"><section id="thay" aria-live="polite"></section><div id="nut"></div></div></div>
+</main>
+<dialog id="cai"><form method="dialog"><h2>Cài đặt</h2>
+  <label><input type="checkbox" id="s-noi"> Nhận xét từng nước khi đấu với máy</label>
+  <label><input type="checkbox" id="s-dung"> Dừng lại khi mình đi sai nặng</label>
+  <label><input type="checkbox" id="s-nhac"> Nhắc khi quân đang bị dọa</label>
+  <label><input type="checkbox" id="s-so"> Hiện số cột quanh bàn cờ</label>
+  <label><input type="checkbox" id="s-tieng"> Tiếng đặt quân</label>
+  <p class="nho">Thế cờ và lời giải rút từ sách "Cờ tướng nhập môn" (Chu Bảo Vị, Đàm Hưng dịch), đã kiểm lại bằng máy. Lời giảng viết riêng cho app.</p>
+  <button class="chinh">Xong</button></form></dialog>
+<script src="js/engine.js"></script><script src="js/eval.js"></script><script src="js/coach.js"></script><script src="js/brain.js"></script>
+<script src="js/data.js"></script><script src="js/pieces.js"></script><script src="js/board.js"></script><script src="js/store.js"></script><script src="js/app.js"></script>
+</body>
+</html>

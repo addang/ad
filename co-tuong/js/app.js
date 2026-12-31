@@ -68,7 +68,7 @@ const good1 = (p, m, o) => { const l = Coach.good(p, m, o); return l[0] === 'h�
 function learned() { const d = today(); if (!S().days.includes(d)) S().days.push(d); }
 
 // ---------- Giải thế ----------
-const puzAsk = P => { const s = BEN[P.f.endsWith('b') ? 1 : 0], n = P.m.split(' ').length + 1 >> 1; return P.err ? 'Tìm nước tốt hơn' : P.x ? `${s} đi: hết cờ ${n > 1 ? 'trong ' + n + ' nước' : 'ngay'}` : `${s} đi: tìm nước được lợi`; };
+const puzAsk = P => { const s = BEN[P.f.endsWith('b') ? 1 : 0], n = P.m.split(' ').length + 1 >> 1; return P.err ? 'Tìm nước tốt hơn' : P.x === 2 ? `${s} đi: ép tới hết cờ` : P.x ? `${s} đi: hết cờ ${n > 1 ? 'trong ' + n + ' nước' : 'ngay'}` : `${s} đi: giành ưu thế`; };
 function puzzles(o) { // o: {t, items:[{id,P}], l: bài, quiet: giấu tên thế}
   const g = { k: 'puz', ...o, i: 0, clean: 0, seen: new Set() }; load(g, 0);
 }
@@ -90,14 +90,14 @@ async function puzGo(m) {
     chime('dung'); say({ c: 'good', h: 'Đúng rồi', t: txt }); await wait(650); if (!live(g)) return; push(g.sol[g.ply]); if (++g.ply >= g.sol.length) return solved(g, txt);
     say({ c: 'good', h: 'Đúng, tiếp đi', t: `${txt} ${BEN[g.side ^ 1]} đáp ${last(g)}.` }); return turn(g);
   }
-  if (alt && !P.x) return solved(g, txt + ' Khác lời giải mẫu nhưng cũng đạt.');
+  if (alt && !P.x) return other(g, before, txt);
   say({ c: 'cho', h: 'Đang xem nước này' }); const j = await ask({ k: 'judge', fen: g.fen, ms: before, m, t: 600 }); if (!live(g)) return;
   const n = Coach.mateIn(j.r.s), rv = j.rv;
   if (P.x && (n || alt || g.hm === keyOf(before) + ':' + m)) {
-    g.free = true; chime('dung'); say({ c: 'good', h: 'Cách này cũng được', t: `${txt} Khác lời giải mẫu nhưng vẫn ra hết cờ${n > 1 ? ' trong ' + n + ' nước' : ''}. Đánh tiếp xem.` });
+    g.free = true; chime('dung'); say({ c: 'good', h: 'Cách này cũng được', t: `${txt} Khác lời giải mẫu${n || alt ? ' nhưng vẫn ép được hết cờ' : ''}${n > 1 ? ' trong ' + n + ' nước' : ''}. Chưa xong đâu, đánh tiếp tới khi hết cờ.` });
     const r = await ask({ k: 'bot', fen: g.fen, ms: g.ms, lv: 7 }); if (!live(g)) return; push(r.m); return turn(g);
   }
-  if (!P.x && rv.g <= 1) return solved(g, rv.text + (P.err ? '' : ' Khác lời giải mẫu nhưng máy cũng đánh giá cao.'));
+  if (!P.x && rv.g <= 1) return P.err ? solved(g, rv.text) : other(g, before, rv.text);
   chime('sai'); g.miss++; g.retry = () => { rewind(before.length); say({ h: P.x ? 'Tìm lại nước hết cờ' : 'Tìm lại', t: g.miss > 1 ? 'Bí thì bấm Gợi ý.' : 'Quân nào chưa tham gia vào đòn?' }); turn(g); };
   let t = rv.text, h = 'Chưa đúng', c = 'blun', tip = rv.tip;
   if (P.x) {
@@ -107,6 +107,13 @@ async function puzGo(m) {
   } else { if (rv.g === 2) { h = 'Chơi được, nhưng còn nước mạnh hơn'; c = 'inac'; } if (rv.reply && rv.g > 2) board.show([{ m: rv.reply, c: 'bad' }]); }
   g.busy = false; say({ c, h, t, tip, btn: [['Thử lại', g.retry, 1], ['Xem lời giải', showSol]] });
 }
+// Nước khác cũng hay ở thế giành ưu thế: khen, rồi quay lại đi trọn lời giải. Không bao giờ coi là xong bài giữa chừng.
+function other(g, before, txt) {
+  const m = g.sol[g.ply]; chime('dung'); g.busy = false; g.retry = () => { rewind(before.length); turn(g); board.show([{ m }]); say({ h: `Đi tiếp: ${X.vi(g.p, m)}`, t: 'Theo mũi tên để xem trọn đòn của bài này.' }); };
+  const vi = X.vi(Brain.pos(g.fen, before), m); say({ c: 'good', h: 'Nước này cũng tốt', t: `${txt} Đòn chưa xong. Lời giải của bài đi ${vi}, đi tiếp theo đó để thấy trọn đòn.`, btn: [['Đi tiếp theo bài', g.retry, 1]] });
+}
+// Câu kết khi đi hết lời giải mà chưa hết cờ: nói rõ đang hơn tới đâu
+const gain = P => ` Chưa hết cờ. Bài này chỉ cần giành ưu thế, và ${BEN[P.f.endsWith('b') ? 1 : 0]} đang ${P.v >= 600 ? 'thắng rõ' : P.v >= 250 ? 'hơn rõ' : 'nhỉnh hơn'}.`;
 const last = g => { const m = g.ms[g.ms.length - 1], p = Brain.pos(g.fen, g.ms.slice(0, -1)); return X.vi(p, m); };
 async function puzHint() {
   const g = G; if (g.retry) g.retry(); if (board.lock) return; g.hint++; g.miss += g.hint === 2 ? 1 : 0; let m = g.sol[g.ply];
@@ -122,7 +129,9 @@ async function showSol() {
 }
 function schedule(o, ok) { o.box = ok ? Math.min((o.box ?? 0) + 1, 6) : 0; o.due = Date.now() + [0, 1, 3, 7, 16, 35, 90][o.box] * DAY; }
 function solved(g, txt) {
-  const { id, P } = g.items[g.i], ok = !g.miss; chime('xong'); g.busy = false; g.retry = null; if (ok) g.clean++;
+  const { id, P } = g.items[g.i], ok = !g.miss, het = !g.p.legal().length;
+  if (P.x && !het) return turn(g); // thế sát pháp chỉ xong khi đối phương thật sự hết nước đi
+  if (!het && !P.err) txt += gain(P); chime('xong'); g.busy = false; g.retry = null; if (ok) g.clean++;
   if (P.err) { const e = S().err.find(x => x.id === P.err.id); if (e) { schedule(e, ok); e.t2 = Date.now(); if (e.box > 4) S().err = S().err.filter(x => x !== e); } }
   else { const o = S().puz[id] || (S().puz[id] = { ok: 0, miss: 0 }); o.ok++; if (!ok) { o.miss++; o.r = 1; } o.t = Date.now(); schedule(o, ok); if (o.box > 4) o.r = 0; }
   learned(); Store.save(); const end = g.i + 1 >= g.items.length;

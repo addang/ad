@@ -49,14 +49,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #bia h1 { position: absolute; left: 18px; top: calc(var(--t) + min(var(--H) * .1, 80px)); width: min(41%, var(--H) * .25); }
 #bia h1 img { display: block; width: 100%; height: auto; }
 #bia .tron { position: absolute; left: 12px; top: calc(var(--t) + 12px); color: #23262f; background: #f4f2ecd9; }
-#bia nav { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 15px 12px; padding: 0 16px calc(var(--b) + 18px); }
-/* Nút gỗ: vân tự vẽ (img/go.webp), viền nâu như nét vẽ trong tranh, cạnh dưới dày */
-#bia nav a { --canh: #8a5a37; text-decoration: none; display: grid; place-items: center; min-height: 52px; padding: 8px 12px; border-radius: 18px; border: 1.5px solid #6b452b; color: #40230f; font-size: 17px; text-shadow: 0 1px 0 #ffe9c680;
-  background: #dcae7c url(img/go.webp) 12% 78% / 620px auto; box-shadow: inset 0 2px 0 #fff0d499, inset 0 0 0 3px #fbe3bd38, inset 0 -7px 10px -5px #6b3f1f73, 0 5px 0 var(--canh), 0 6px 0 1px #6b452b, 0 11px 12px #2f3a1666; }
-#bia nav .phu + .phu { background-position: 88% 30%; }
-#bia nav .chinh { --canh: #5c2d1c; grid-column: 1 / -1; min-height: 60px; font-size: 22px; border-radius: 22px; color: #fff3dc; border-color: #4d2616; text-shadow: 0 1.5px 2px #3a1509, 0 0 6px #3a150980;
-  background-color: #c98863; background-size: 760px auto; background-position: 60% 8%; background-blend-mode: multiply; box-shadow: inset 0 2px 0 #ffd9ae80, inset 0 0 0 3px #ffd9ae24, inset 0 -8px 12px -5px #3a150980, 0 5px 0 var(--canh), 0 6px 0 1px #4d2616, 0 12px 14px #2f3a1673; }
-#bia nav a:active { transform: translateY(4px); box-shadow: inset 0 3px 8px #4d261680, 0 1px 0 var(--canh), 0 2px 0 1px #4d2616, 0 4px 6px #2f3a1666; }
+#bia nav { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px calc(var(--b) + 14px); background: url(img/nut-nhan.webp) no-repeat 0 -999px; }
+/* Nút của game Phiêu lưu Việt Nam, cắt 9 mảnh (lề 56/80 trên ảnh 512x128): --h đổi cỡ mà đinh đồng và đầu tròn không méo */
+#bia nav a { --h: 58px; position: relative; isolation: isolate; height: var(--h); display: grid; place-items: center; padding: 0; text-decoration: none; background: none; border-radius: 99px; box-shadow: 0 3px 7px #2f3a1659; color: #4a3426; font-size: 16px; font-weight: 700; white-space: nowrap; }
+#bia nav a::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: #fba94c padding-box; border: 5px solid #c65a2e; border-image: url(img/nut.webp) 56 80 fill / calc(var(--h) * .4375) calc(var(--h) * .625) stretch; }
+#bia nav .chinh { --h: 70px; grid-column: 1 / -1; font-size: 25px; }
+#bia nav a:active { transform: none; padding-top: 4px; box-shadow: 0 1px 3px #2f3a1659; } #bia nav a:active::before { border-image-source: url(img/nut-nhan.webp); }
+#bia nav a:focus-visible { outline: 2px solid #7a6250; outline-offset: 2px; }
 
 /* Trang học */
 .tiep { display: grid; gap: 16px; align-items: center; justify-items: center; text-align: center; }

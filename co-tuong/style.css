@@ -51,8 +51,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #bia .tron { position: absolute; left: 12px; top: calc(var(--t) + 12px); color: #23262f; background: #f4f2ecd9; }
 #bia nav { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px calc(var(--b) + 14px); background: url(img/nut-nhan.webp) no-repeat 0 -999px; }
 /* Nút của game Phiêu lưu Việt Nam, cắt 9 mảnh (lề 56/80 trên ảnh 512x128): --h đổi cỡ mà đinh đồng và đầu tròn không méo */
-#bia nav a { --h: 58px; position: relative; isolation: isolate; height: var(--h); display: grid; place-items: center; padding: 0; text-decoration: none; background: none; border-radius: 99px; box-shadow: 0 3px 7px #2f3a1659; color: #4a3426; font-size: 16px; font-weight: 700; white-space: nowrap; }
+#bia nav a { --h: 58px; position: relative; isolation: isolate; height: var(--h); display: grid; place-items: center; padding: 0; text-decoration: none; background: none; border-radius: 99px; box-shadow: 0 3px 7px #2f3a1659; color: #45291a; font-size: 16px; font-weight: 700; white-space: nowrap; }
 #bia nav a::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: #fba94c padding-box; border: 5px solid #c65a2e; border-image: url(img/nut.webp) 56 80 fill / calc(var(--h) * .4375) calc(var(--h) * .625) stretch; }
+#bia nav a img { height: calc(var(--h) * .6); width: auto; max-width: calc(100% - var(--h) * .84); } #bia nav .chinh img { height: calc(var(--h) * .9); margin-top: -5px; }
 #bia nav .chinh { --h: 70px; grid-column: 1 / -1; font-size: 25px; }
 #bia nav a:active { transform: none; padding-top: 4px; box-shadow: 0 1px 3px #2f3a1659; } #bia nav a:active::before { border-image-source: url(img/nut-nhan.webp); }
 #bia nav a:focus-visible { outline: 2px solid #7a6250; outline-offset: 2px; }

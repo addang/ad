@@ -20,21 +20,30 @@ const BOARD_LINES = (() => {
 const PKEY = c => c ? (c & 8 ? ' kabnrcp'[c & 7] : ' KABNRCP'[c & 7]) : '';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
+// Lưới 40 đơn vị được phóng lên trong khung để quân to, dễ chạm
+const KX = 32, KY = 33.5, KS = 1.05;
 class Board {
   // o: {input:true, onMove(m), numbers:bool, mini:bool}
   constructor(host, o = {}) {
     this.o = o; this.flip = false; this.sel = -1; this.can = null; this.lock = true; this.cur = 85; this.map = new Map(); this.p = null;
-    host.innerHTML = `<svg class="ban${o.mini ? ' mini' : ''}" viewBox="0 0 400 440" ${o.mini ? 'aria-hidden="true"' : 'tabindex="0" role="application" aria-label="Bàn cờ. Phím mũi tên để di chuyển, Enter để chọn quân và đi."'}><defs>${o.mini ? '' : PIECE_DEFS}</defs>
-<g class="so"></g><image href="img/khung.webp" width="400" height="440" preserveAspectRatio="none"/>${BOARD_LINES}<g class="duoi"></g><g class="quan"></g><g class="tren"></g></svg>`;
+    host.innerHTML = `<svg class="ban${o.mini ? ' mini' : ''}" viewBox="3 2 394 444" ${o.mini ? 'aria-hidden="true"' : 'tabindex="0" role="application" aria-label="Bàn cờ. Phím mũi tên để di chuyển, Enter để chọn quân và đi."'}><defs>${o.mini ? '' : PIECE_DEFS}</defs>
+<g class="so"></g><image href="img/khung.webp" width="400" height="448" preserveAspectRatio="none"/><g transform="translate(${KX} ${KY}) scale(${KS}) translate(-40 -40)">${BOARD_LINES}<g class="duoi"></g><g class="quan"></g><g class="tren"></g></g></svg>`;
     this.svg = host.firstElementChild; const q = c => this.svg.querySelector(c); this.gN = q('.so'); this.gU = q('.duoi'); this.gP = q('.quan'); this.gT = q('.tren'); this.arrows = []; this.marks = []; this.last = 0;
     if (!o.mini) this.bind(); this.nums(o.numbers !== false && !o.mini);
   }
   xy(q) { let r = q / 9 | 0, c = q % 9; if (this.flip) { r = 9 - r; c = 8 - c; } return [40 + c * 40, 40 + r * 40]; }
   sq(x, y) { let c = Math.round((x - 40) / 40), r = Math.round((y - 40) / 40); if (c < 0 || c > 8 || r < 0 || r > 9) return -1; if (this.flip) { r = 9 - r; c = 8 - c; } return r * 9 + c; }
+  // Ô người chơi muốn chạm: chạm lệch vẫn bắt vào quân của mình hoặc ô đi được gần nhất
+  near(x, y) {
+    const q = this.sq(x, y), st = this.p.st, own = i => { const c = this.p.bd[i]; return c && c >> 3 === st; }, go = i => this.sel >= 0 && this.moves.includes(this.sel << 7 | i);
+    if (q >= 0 && (own(q) || go(q) || this.p.bd[q])) return q; let b = -1, bd = 99;
+    for (let i = 0; i < 90; i++) { const g = go(i); if (!g && !own(i)) continue; const [a, c] = this.xy(i), d = Math.hypot(a - x, c - y); if (d < (g ? 27 : 32) && d < bd) { bd = d; b = i; } }
+    return b < 0 ? q : b;
+  }
   nums(on) {
-    this.num = on; this.svg.setAttribute('viewBox', on ? '0 -15 400 470' : '0 0 400 440'); if (!on) { this.gN.innerHTML = ''; return; }
-    let t = '<rect x="0" y="-15" width="400" height="470" fill="#03405c"/>';
-    for (let c = 0; c < 9; c++) { const x = 40 + c * 40; t += `<text x="${x}" y="-3.4">${c + 1}</text><text x="${x}" y="451.4">${9 - c}</text>`; }
+    this.num = on; this.svg.setAttribute('viewBox', on ? '3 -12 394 472' : '3 2 394 444'); if (!on) { this.gN.innerHTML = ''; return; }
+    let t = '<rect y="-12" width="400" height="472" fill="#03405c"/>';
+    for (let c = 0; c < 9; c++) { const x = KX + c * 40 * KS; t += `<text x="${x}" y="-1.8">${c + 1}</text><text x="${x}" y="457.4">${9 - c}</text>`; }
     this.gN.innerHTML = t;
   }
   // Vẽ thế cờ p. anim: nước vừa đi (để trượt quân)
@@ -84,15 +93,15 @@ class Board {
     this.draw();
   }
   bind() {
-    const s = this.svg, pt = e => { const r = s.getBoundingClientRect(), h = this.num ? 470 : 440, k = 400 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * (h / r.height) - (this.num ? 15 : 0)]; };
+    const s = this.svg, pt = e => { const r = s.getBoundingClientRect(), k = 394 / r.width; return [((e.clientX - r.left) * k + 3 - KX) / KS + 40, ((e.clientY - r.top) * k + (this.num ? -12 : 2) - KY) / KS + 40]; };
     let d = null;
     s.addEventListener('pointerdown', e => {
       if (e.button) return; this.kb = false; s.classList.add('cham'); if (this.lock) { this.o.onLocked && this.o.onLocked(); return; }
-      const [x, y] = pt(e), q = this.sq(x, y); if (q < 0) return; const c = this.p.bd[q], mine = c && c >> 3 === this.p.st, was = this.sel === q;
+      const [x, y] = pt(e), q = this.near(x, y); if (q < 0) return; const c = this.p.bd[q], mine = c && c >> 3 === this.p.st, was = this.sel === q;
       if (mine) { d = { q, x, y, was, g: this.map.get(q), on: false, id: e.pointerId }; if (!was) this.pick(q); } else this.pick(q);
     });
     s.addEventListener('pointermove', e => {
-      if (!d) return; const [x, y] = pt(e); if (!d.on && Math.hypot(x - d.x, y - d.y) > 9) { d.on = true; try { s.setPointerCapture(d.id); } catch (_) {} if (this.sel !== d.q) { this.sel = d.q; this.draw(); } d.g.classList.add('keo'); this.gP.append(d.g); }
+      if (!d) return; const [x, y] = pt(e); if (!d.on && Math.hypot(x - d.x, y - d.y) > 12) { d.on = true; try { s.setPointerCapture(d.id); } catch (_) {} if (this.sel !== d.q) { this.sel = d.q; this.draw(); } d.g.classList.add('keo'); this.gP.append(d.g); }
       if (d.on) { e.preventDefault(); d.g.style.transform = `translate(${x}px,${y - (e.pointerType === 'touch' ? 26 : 0)}px) scale(1.12)`; }
     });
     const up = e => {

@@ -47,18 +47,17 @@ function sync(anim) { board.set(G.p, { anim, last: G.ms.length ? G.ms[G.ms.lengt
 function push(m) { const cap = G.p.bd[m & 127]; G.p.make(m); G.p.mark(); G.ms.push(m); board.show(); sync(m); tock(cap); }
 function rewind(n) { G.ms = G.ms.slice(0, n); G.p = Brain.pos(G.fen, G.ms); board.show(); sync(); }
 function head(t, s) { $('#ten').textContent = t; $('#phu').textContent = s || ''; }
-let btns = [];
+let btns = [], tools = [];
 // o: {c, h, t, tip, best, may, warn, extra(html), btn:[[chữ, hàm, chính?]]}
 function say(o) {
   btns = o.btn || []; const w = $('#thay');
-  w.innerHTML = (o.top || '') + `<div class="${o.c || ''}"><h3>${esc(o.h)}</h3>${o.t ? `<p>${esc(o.t)}</p>` : ''}${o.best ? `<p>Nên đi <b>${esc(o.best.vi)}</b>${o.best.why ? ': ' + esc(o.best.why) : ''}.</p>` : ''}${o.tip ? `<p class="khuyen">${esc(o.tip)}</p>` : ''}</div>` + (o.extra || '') +
-    (o.may ? `<div class="may"><b>Máy đi ${esc(o.may.vi)}</b>${o.may.why ? ': ' + esc(o.may.why) : ''}.${o.warn ? `<p class="canhbao">${esc(o.warn)}</p>` : ''}</div>` : '') +
-    (btns.length ? '<div class="lua">' + btns.map((b, i) => `<button class="${b[2] ? 'chinh' : 'phu'}" data-i="${i}">${esc(b[0])}</button>`).join('') + '</div>' : '');
-  w.scrollTop = 0;
+  w.innerHTML = (o.top || '') + `<div class="${o.c || ''}"><h3>${esc(o.h)}</h3>${o.t ? `<p>${esc(o.t)}</p>` : ''}${o.best ? `<p>Nên đi <b>${esc(o.best.vi)}</b>${o.best.why ? ': ' + esc(o.best.why) : ''}.</p>` : ''}${o.extra || ''}${o.tip ? `<p class="khuyen">${esc(o.tip)}</p>` : ''}</div>` +
+    (o.may ? `<div class="may"><b>Máy đi ${esc(o.may.vi)}</b>${o.may.why ? ': ' + esc(o.may.why) : ''}.${o.warn ? `<p class="canhbao">${esc(o.warn)}</p>` : ''}</div>` : '');
+  $('#lua').innerHTML = btns.map((b, i) => `<button class="${b[2] ? 'chinh' : 'phu'}" data-i="${i}">${esc(b[0])}</button>`).join(''); foot(); w.scrollTop = 0;
 }
-$('#thay').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) btns[+b.dataset.i][1](); });
-let tools = [];
-function bar(l) { tools = l; $('#nut').innerHTML = l.map((t, i) => `<button class="hang" data-i="${i}">${IC[t[0]]}${esc(t[1])}</button>`).join(''); }
+const foot = () => { $('#lua').hidden = !btns.length; $('#nut').hidden = !tools.length || !!btns.length; }; // có nút trả lời thì cất hàng công cụ, nhường chỗ cho chữ
+$('#lua').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) btns[+b.dataset.i][1](); });
+function bar(l) { tools = l; $('#nut').innerHTML = l.map((t, i) => `<button class="hang" data-i="${i}"${t[2] ? '' : ' disabled'}>${IC[t[0]]}${esc(t[1])}</button>`).join(''); foot(); }
 $('#nut').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b && !(G && G.busy)) tools[+b.dataset.i][2](); });
 function enter(g) { // mở màn chơi với buổi g
   G = g; G.ms = G.ms || []; G.p = Brain.pos(G.fen, G.ms); board.flip = !!G.side; board.map.forEach(x => x.remove()); board.map.clear(); board.nums(S().set.so); board.show(); sync(); board.open(false);
@@ -130,9 +129,9 @@ function solved(g, txt) {
   say({ c: 'best', h: ok ? 'Chính xác' : 'Được rồi', t: txt + (ok ? '' : ' Thế này sẽ quay lại trong mục Ôn tập.'), btn: [[end ? 'Xong bài' : 'Thế tiếp theo', () => next(g), 1]] });
 }
 function next(g) { if (g.i + 1 < g.items.length) return load(g, g.i + 1); finish(g, g.clean, g.items.length, `${g.clean} trên ${g.items.length} thế giải đúng ngay lần đầu.`, g.clean < g.items.length ? 'Các thế còn vướng đã được xếp vào mục Ôn tập.' : 'Không vấp thế nào.'); }
-function finish(g, s, n, t, tip) {
+function finish(g, s, n, t, tip, more = []) {
   learned(); if (g.l) { const o = S().done[g.l.id]; if (!o || o.s <= s) S().done[g.l.id] = { s, n, t: Date.now() }; } S().cur = null; Store.save(); const nx = g.l && nextLesson(g.l.id);
-  G.retry = null; board.open(false); say({ c: 'best', h: 'Xong bài', t, tip, btn: [...(nx ? [['Bài tiếp: ' + nx.t, () => start(nx), 1]] : []), ['Về trang chính', home]] }); bar([]);
+  G.retry = null; board.open(false); say({ c: 'best', h: 'Xong bài', t, tip, btn: [...(nx ? [['Bài tiếp: ' + nx.t, () => start(nx), 1]] : []), ...more, ['Về trang chính', home]] }); bar([]);
 }
 
 // ---------- Khai cuộc ----------
@@ -157,8 +156,7 @@ async function openGo(m) {
 }
 function openEnd(may) {
   const g = G; if (g.pass === 1) { board.open(false); return say({ c: 'good', h: 'Xong lượt 1', t: 'Giờ tự đi lại từ đầu, không có mũi tên.', may, btn: [['Bắt đầu lượt 2', () => { g.pass = 2; g.ok = ''; rewind(0); openStep('Nhớ ý chính: ' + g.o.i); }, 1]] }); }
-  const on = () => playGame({ ms: g.ms.slice(), lv: S().lv, side: g.side, t: 'Đánh tiếp từ khai cuộc' }); finish(g, Math.max(1, 5 - g.miss), 5, g.miss ? `Thuộc biến này sau ${g.miss} lần vấp.` : 'Thuộc cả biến, không vấp nước nào.', 'Khai cuộc chỉ nhớ lâu khi đem ra đánh thật.');
-  btns.unshift(['Đánh tiếp với máy từ thế này', on]); $('#thay .lua').insertAdjacentHTML('afterbegin', `<button class="phu">Đánh tiếp với máy từ thế này</button>`); [...$('#thay .lua').children].forEach((b, i) => b.dataset.i = i);
+  const on = () => playGame({ ms: g.ms.slice(), lv: S().lv, side: g.side, t: 'Đánh tiếp từ khai cuộc' }); finish(g, Math.max(1, 5 - g.miss), 5, g.miss ? `Thuộc biến này sau ${g.miss} lần vấp.` : 'Thuộc cả biến, không vấp nước nào.', 'Khai cuộc chỉ nhớ lâu khi đem ra đánh thật.', [['Đánh tiếp với máy từ thế này', on]]);
 }
 
 // ---------- Đấu với máy, cờ tàn ----------
@@ -237,12 +235,12 @@ function replay(o) {
   const all = o.ms.split(' ').map(X.fromUci), g = { k: 'rev', fen: o.fen, all, ms: [], side: o.side, rv: o.rv, o, go() {} }; enter(g); head('Xem lại ván', `Máy cấp ${o.lv}, ${o.res > 0 ? 'thắng' : o.res ? 'thua' : 'hòa'}`);
   const es = Object.keys(o.rv).map(Number).filter(i => o.rv[i].g > 2).sort((a, b) => a - b); g.to = n => { n = Math.max(0, Math.min(all.length, n)); const one = n === g.ms.length + 1; if (one) push(all[n - 1]); else { g.ms = all.slice(0, n); rewind(n); } show(); };
   const show = () => {
-    const n = g.ms.length, v = o.rv[n - 1], nx = es.find(i => i + 1 > n), b = []; if (nx !== undefined) b.push(['Tới lỗi kế tiếp', () => g.to(nx + 1), 1]);
-    if (v && v.b && v.g > 1) b.push(['Đánh lại từ đây', () => playGame({ fen: o.fen, ms: all.slice(0, n - 1), lv: o.lv, side: o.side, t: 'Đánh lại từ chỗ sai' })]);
-    const x = chart(g, es); if (v) { say({ c: v.c, h: v.h, t: v.t, tip: v.g > 2 ? v.tip : '', best: v.g > 2 && v.b ? { vi: v.bv, why: v.bw } : null, top: x, btn: b }); if (v.g > 2 && v.b) { rewind(n - 1); g.ms = all.slice(0, n); board.show([{ m: all[n - 1], c: 'bad' }, { m: v.b }]); board.last = 0; board.draw(); g.p = Brain.pos(g.fen, g.ms); } }
-    else say({ h: n ? (n > all.length - 1 ? 'Hết ván' : 'Máy đi ' + X.vi(Brain.pos(g.fen, g.ms.slice(0, -1)), all[n - 1])) : 'Thế ban đầu', t: n ? '' : es.length ? `Có ${es.length} chỗ đáng xem lại. Đường dưới cao là bạn đang hơn.` : 'Ván này không có lỗi nào đáng kể.', top: x, btn: b });
+    const n = g.ms.length, v = o.rv[n - 1], nx = es.find(i => i + 1 > n);
+    bar([['dau', 'Đầu ván', n && (() => g.to(0))], ['lui', 'Lùi', n && (() => g.to(n - 1))], ['ke', 'Tới', n < all.length && (() => g.to(n + 1))], ['cuoi', 'Lỗi kế', nx !== undefined && (() => g.to(nx + 1))], ['lai', 'Đánh lại', v && v.b && v.g > 1 && (() => playGame({ fen: o.fen, ms: all.slice(0, n - 1), lv: o.lv, side: o.side, t: 'Đánh lại từ chỗ sai' }))]]);
+    const x = chart(g, es); if (v) { say({ c: v.c, h: v.h, t: v.t, tip: v.g > 2 ? v.tip : '', best: v.g > 2 && v.b ? { vi: v.bv, why: v.bw } : null, top: x }); if (v.g > 2 && v.b) { rewind(n - 1); g.ms = all.slice(0, n); board.show([{ m: all[n - 1], c: 'bad' }, { m: v.b }]); board.last = 0; board.draw(); g.p = Brain.pos(g.fen, g.ms); } }
+    else say({ h: n ? (n > all.length - 1 ? 'Hết ván' : 'Máy đi ' + X.vi(Brain.pos(g.fen, g.ms.slice(0, -1)), all[n - 1])) : 'Thế ban đầu', t: n ? '' : es.length ? `Có ${es.length} chỗ đáng xem lại. Bấm Lỗi kế để xem từng chỗ. Đường biểu đồ cao là bạn đang hơn.` : 'Ván này không có lỗi nào đáng kể.', top: x });
   };
-  bar([['dau', 'Đầu ván', () => g.to(0)], ['lui', 'Lùi', () => g.to(g.ms.length - 1)], ['ke', 'Tới', () => g.to(g.ms.length + 1)], ['cuoi', 'Cuối ván', () => g.to(all.length)]]); show();
+  show();
 }
 function chart(g, es) { // khả năng thắng của người chơi theo từng nước
   const L = g.all.length || 1, w = 400, h = 84, x = i => 4 + (w - 8) * i / L, y = v => 6 + (h - 12) * (1 - v), pts = [[0, .5], ...Object.keys(g.rv).map(Number).sort((a, b) => a - b).map(i => [i + 1, g.rv[i].w])], d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('');

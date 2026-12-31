@@ -3,19 +3,19 @@
 'use strict';
 const X = root.XQ || require('./engine.js'), Co = root.Coach || require('./coach.js');
 const pos = (fen, ms) => { const p = new X.Pos(fen); p.mark(); for (const m of ms || []) { p.make(m); p.mark(); } return p; };
-// Cấp máy: d độ sâu, n nhiễu điểm, b xác suất đi ẩu, ms thời gian
-const LV = [null, { d: 1, n: 150, b: .22 }, { d: 2, n: 110, b: .1 }, { d: 3, n: 75, b: .04 }, { d: 4, n: 45, b: 0 }, { d: 5, n: 25, b: 0 }, { d: 7, n: 10, b: 0, ms: 1500 }, { d: 10, n: 0, b: 0, ms: 1200 }, { d: 40, n: 0, b: 0, ms: 3000 }];
+// Cấp máy: d độ sâu, n nhiễu điểm, cap thua nước hay nhất tối đa bao nhiêu điểm (Tốt ~100, Mã/Pháo ~430), ms thời gian
+const LV = [null, { d: 3, n: 45, cap: 110 }, { d: 4, n: 40, cap: 80 }, { d: 5, n: 28, cap: 55 }, { d: 6, n: 18, cap: 35 }, { d: 8, n: 8, cap: 18, ms: 1500 }, { d: 10, ms: 1300 }, { d: 14, ms: 2000 }, { d: 40, ms: 4500 }];
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
 function bot(p, lv, book) {
   if (book && book.length) return { m: X.fromUci(book[Math.random() * book.length | 0]), s: 0 };
   const L = LV[lv], legal = p.legal(); if (!legal.length) return null;
-  if (L.b && Math.random() < L.b && !p.check(p.st)) { // đi ẩu nhưng không tự sát
-    const l = legal.filter(m => { p.make(m); const r = X.search(p, { depth: 1 }); p.undo(); return !(r[0] && r[0].s > X.WIN); }), a = l.length ? l : legal, m = a[Math.random() * a.length | 0]; return { m, s: 0 };
+  const r = X.search(p, { depth: L.d, ms: L.ms || 2500, multi: L.n ? L.d < 7 ? 6 : 3 : 1 }); let b = r[0], bs = -1e9;
+  if (L.n && r[0].s < X.WIN) { // chọn trong các nước gần hay nhất, tránh đi loanh quanh một quân
+    const k = p.n, l1 = k > 1 ? p.sM[k - 2] : 0, same = m => l1 && X.from(m) === X.to(l1) && !p.bd[X.to(m)];
+    for (const x of r) { if (x.s < r[0].s - L.cap) continue; const v = x.s + gauss() * L.n - (same(x.m) ? X.to(x.m) === X.from(l1) ? 60 : k < 24 ? 25 : 0 : 0); if (v > bs) { bs = v; b = x; } }
   }
-  const r = X.search(p, { depth: L.d, ms: L.ms || 2500, multi: L.n ? 8 : 1 });
-  let b = r[0], bs = -1e9; if (L.n) for (const x of r) { const v = Math.max(-2500, Math.min(2500, x.s)) + (Math.abs(x.s) > X.WIN ? 1000 * Math.sign(x.s) : 0) + gauss() * L.n; if (v > bs) { bs = v; b = x; } }
   // Tránh lặp nước khi đang hơn
-  if (r[0].s > 150 && lv > 3) { const ok = r.filter(x => { p.make(x.m); const z = p.rep(1); p.undo(); return !z; }); if (ok.length && !ok.includes(b)) b = ok[0]; else if (!ok.length && legal.length > 1) { const alt = legal.filter(m => { p.make(m); const z = p.rep(1); p.undo(); return !z; }); if (alt.length) { const q = X.search(p, { depth: L.d, ms: 800, only: alt }); if (q[0] && q[0].s > r[0].s - 200) b = q[0]; } } }
+  if (r[0].s > 150 && lv > 1) { const ok = r.filter(x => { p.make(x.m); const z = p.rep(1); p.undo(); return !z; }); if (ok.length && !ok.includes(b)) b = ok[0]; else if (!ok.length && legal.length > 1) { const alt = legal.filter(m => { p.make(m); const z = p.rep(1); p.undo(); return !z; }); if (alt.length) { const q = X.search(p, { depth: L.d, ms: 800, only: alt }); if (q[0] && q[0].s > r[0].s - 200) b = q[0]; } } }
   return { m: b.m, s: b.s, d: r.depth };
 }
 const slim = x => ({ m: x.m, s: x.s, pv: x.pv.slice(0, 12) });

@@ -174,7 +174,7 @@ function openEnd(may) {
 }
 
 // ---------- Đấu với máy, cờ tàn ----------
-const LEVEL = ['', 'Mới tập', 'Tập sự', 'Dễ', 'Vừa', 'Khá', 'Cứng', 'Mạnh', 'Hết sức'];
+const LEVEL = ['', 'Cún con', 'Em bé', 'Nhóc tì', 'Thiếu niên', 'Đeng Híu', 'Lão luyện', 'Tiên ông', 'Đắc đạo'];
 function playGame(o) { // o: {lv, side, fen?, ms?, goal?, n?, l?, t?, i?}
   const g = { k: 'play', fen: X.START, ms: [], rv: {}, re: 0, ...o, go: playGo, busy: false }; enter(g);
   head(g.t || `Máy cấp ${g.lv}: ${LEVEL[g.lv]}`, sub(g)); S().cur = null; const f = { h: g.goal === 'draw' ? 'Giữ cho được hòa' : g.goal ? 'Thắng thế này' : `Bạn cầm ${BEN[g.side]}`, t: g.i || (g.goal ? '' : g.l ? g.l.t + '. Đi tự nhiên, mỗi nước mình sẽ nhận xét.' : 'Đi tự nhiên, mỗi nước mình sẽ nhận xét.') };

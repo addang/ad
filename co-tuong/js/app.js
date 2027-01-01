@@ -47,7 +47,12 @@ function note(t) { let e = $('#thay .luu'); if (!e) { e = document.createElement
 function sync(anim) { board.set(G.p, { anim, last: G.ms.length ? G.ms[G.ms.length - 1] : 0 }); }
 function push(m) { const cap = G.p.bd[m & 127]; G.p.make(m); G.p.mark(); G.ms.push(m); board.show(); sync(m); tock(cap); }
 function rewind(n) { G.ms = G.ms.slice(0, n); G.p = Brain.pos(G.fen, G.ms); board.show(); sync(); }
-function head(t, s) { $('#ten').textContent = t; $('#phu').textContent = s || ''; }
+function head(t, s) {
+  $('#ten').textContent = t; $('#phu').textContent = s || '';
+  const n = G ? G.k === 'rev' ? G.o.lv : G.goal ? 0 : G.lv || 0 : 0, d = $('#doi'); if (+d.dataset.n !== n) { d.dataset.n = n; d.innerHTML = n ? mat(n) : ''; }
+}
+// Mặt của máy theo cấp 1..8. Thiếu ảnh thì hiện quân cờ nằm sẵn bên dưới.
+const mat = n => `<span class="mat">${disc('pnbacrkK'[n - 1])}<img src="img/cap/${+n}.webp" width="320" height="320" alt="" onerror="this.remove()"></span>`;
 let btns = [], tools = [];
 // o: {c, h, t, tip, best, may, warn, extra(html), btn:[[chữ, hàm, chính?]]}
 function say(o) {
@@ -290,10 +295,10 @@ function pageHoc() {
   $('#chon').onclick = () => { const m = $('#may'), d = $('.ds'); let y = 0; for (let e = d; e && e !== m; e = e.offsetParent) y += e.offsetTop; truot(y); $('#ds-ten').focus({ preventScroll: true }); }; $('#ve-dau').onclick = () => truot(0);
 }
 function pageDau() {
-  const s = S(), lv = 'pnbacrkK'; $('#dau').innerHTML = `${s.cur ? '<div class="muc"><h2>Ván đang dở</h2><button class="chinh" id="dau-tiep">Đánh tiếp</button></div>' : ''}
-  <div class="muc"><h2>Chọn sức máy</h2><fieldset class="cap">${LEVEL.slice(1).map((t, i) => `<label><input type="radio" name="lv" id="lv${i + 1}" value="${i + 1}"${s.lv === i + 1 ? ' checked' : ''}>${disc(lv[i])}${esc(t)}</label>`).join('')}</fieldset></div>
+  const s = S(); $('#dau').innerHTML = `${s.cur ? '<div class="muc"><h2>Ván đang dở</h2><button class="chinh" id="dau-tiep">Đánh tiếp</button></div>' : ''}
+  <div class="muc"><h2>Chọn sức máy</h2><fieldset class="cap suc">${LEVEL.slice(1).map((t, i) => `<label><input type="radio" name="lv" id="lv${i + 1}" value="${i + 1}"${s.lv === i + 1 ? ' checked' : ''}>${mat(i + 1)}<i>${i + 1}</i>${esc(t)}</label>`).join('')}</fieldset></div>
   <div class="muc"><h2>Cầm quân</h2><fieldset class="cap hai">${[['0', 'Đỏ, đi trước', 'K'], ['1', 'Đen, đi sau', 'k'], ['2', 'Bốc thăm', '']].map(a => `<label><input type="radio" name="ben" id="ben${a[0]}" value="${a[0]}"${String(s.side) === a[0] ? ' checked' : ''}>${disc(a[2])}${a[1]}</label>`).join('')}</fieldset><div class="dong"><button class="chinh" id="dau-moi">Bắt đầu ván mới</button></div></div>
-  ${s.games.length ? `<div class="muc"><h2>Ván đã đánh</h2><ul class="van">${s.games.map((g, i) => { const e = Object.values(g.rv).filter(v => v.g > 3).length, d = new Date(g.t); return `<li><button data-g="${i}"><b class="${g.res > 0 ? 't' : g.res ? 'b' : ''}">${g.res > 0 ? 'Thắng' : g.res ? 'Thua' : 'Hòa'}</b><span>Máy cấp ${+g.lv}, ${e ? e + ' sai lầm' : 'không sai lầm'}</span><small class="nho">${d.getDate()}/${d.getMonth() + 1}</small></button></li>`; }).join('')}</ul></div>` : ''}`;
+  ${s.games.length ? `<div class="muc"><h2>Ván đã đánh</h2><ul class="van">${s.games.map((g, i) => { const e = Object.values(g.rv).filter(v => v.g > 3).length, d = new Date(g.t); return `<li><button data-g="${i}"><b class="${g.res > 0 ? 't' : g.res ? 'b' : ''}">${g.res > 0 ? 'Thắng' : g.res ? 'Thua' : 'Hòa'}</b>${mat(g.lv)}<span>Cấp ${+g.lv}: ${LEVEL[g.lv]}<br><small class="nho">${e ? e + ' sai lầm' : 'không sai lầm'}</small></span><small class="nho">${d.getDate()}/${d.getMonth() + 1}</small></button></li>`; }).join('')}</ul></div>` : ''}`;
   const get = n => +$(`#dau [name=${n}]:checked`).value; $('#dau').onchange = () => { s.lv = get('lv'); s.side = get('ben'); s.set.t = Date.now(); Store.save(); };
   $('#dau-moi').onclick = () => { const b = get('ben'); playGame({ lv: get('lv'), side: b === 2 ? Math.random() * 2 | 0 : b }); }; if (s.cur) $('#dau-tiep').onclick = () => playGame({ ...s.cur });
   $('#dau').onclick = e => { const b = e.target.closest('[data-g]'); if (b) replay(s.games[+b.dataset.g]); };

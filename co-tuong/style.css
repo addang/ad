@@ -30,30 +30,33 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .dau .trong { display: flex; align-items: center; gap: 8px; max-width: 1120px; margin: auto; padding: 6px max(8px, var(--r)) 6px max(8px, var(--l)); min-height: 56px; }
 .dau h1 { flex: 1; font-size: clamp(20px, var(--W) * .059, 28px); }
 .tron { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
-.tron svg, .hang svg { width: 24px; height: 24px; }
+.tron svg, .hang svg:not(.chu) { width: 24px; height: 24px; } .hang .chu { font-size: 17px; margin-top: -3px; }
 .ten { flex: 1; text-align: center; } .ten h2 { font-size: 20px; } .ten p { font-size: 14px; color: #cfe0dc; }
 #nha { min-height: 100%; display: flex; flex-direction: column; } .trang { flex: 1 0 auto; width: 100%; max-width: 640px; margin: 0 auto; padding: 24px 20px 48px; }
 .the { position: sticky; z-index: 5; bottom: 0; display: flex; gap: 6px; background: var(--lam); color: #bcd3d2; padding: 6px max(8px, var(--r)) calc(var(--b) + 6px) max(8px, var(--l)); box-shadow: 0 -2px 10px #02293b40; }
 .the a { flex: 1; text-decoration: none; font-weight: 600; font-size: 14px; border-radius: 12px; }
-.the span { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 58px; } .the svg { width: 26px; height: 26px; }
+.the span { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 58px; } .the svg:not(.chu) { width: 26px; height: 26px; } .the .chu { font-size: 17px; margin-top: -3px; }
 .the a.o { background: var(--kem); color: var(--san); font-weight: 700; box-shadow: inset 0 -4px 0 var(--san); }
 .the a.o svg { stroke-width: 2.4; }
 .chinh, .phu { min-height: 48px; padding: 10px 20px; border-radius: 10px; font-weight: 700; text-align: center; }
 .chinh { background: var(--san); color: #fff; box-shadow: inset 0 -3px 0 #8d2224; } .chinh:active { transform: translateY(1px); }
+/* Chữ nút vẽ sẵn (js/chu.js): cao 1.56em, màu theo nút */
+.chu { display: inline-block; height: 1.56em; flex: none; vertical-align: middle; fill: currentColor; stroke: none; overflow: visible; } .an { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chinh, .phu { position: relative; padding-block: 6px; } .chinh .chu, .phu .chu { font-size: 23px; max-width: 100%; } .chinh small, .phu small { display: block; margin-top: -3px; font-size: 14px; font-weight: 600; }
 .phu { background: var(--kem2); color: var(--lam); box-shadow: inset 0 0 0 1.5px var(--ke); }
 
 /* Màn hình chính: tranh dọc */
 #bia { height: 100%; min-height: 540px; background: linear-gradient(#cfe0f2, #c3cf85); } #bia .khung { position: relative; height: 100%; overflow: hidden; }
 #bia .khung > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 45% 0; }
 @media (min-aspect-ratio: 13/20) and (orientation: portrait) { #bia .khung > img { object-position: 50% 32%; } }
-#bia h1 { position: absolute; left: 18px; top: calc(var(--t) + min(var(--H) * .1, 80px)); width: min(41%, var(--H) * .25); }
+#bia h1 { position: absolute; left: 18px; top: calc(var(--t) + min(var(--H) * .098, 78px)); width: min(40%, var(--H) * .235); }
 #bia h1 img { display: block; width: 100%; height: auto; }
 #bia .tron { position: absolute; left: 12px; top: calc(var(--t) + 12px); color: #23262f; background: #f4f2ecd9; }
 #bia nav { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; padding: 0 14px calc(var(--b) + 14px); background: url(img/nut-nhan.webp) no-repeat 0 -999px; }
 /* Nút của game Phiêu lưu Việt Nam, cắt 9 mảnh (lề 56/80 trên ảnh 512x128): --h đổi cỡ mà đinh đồng và đầu tròn không méo */
 #bia nav a { --h: 58px; position: relative; isolation: isolate; height: var(--h); display: grid; place-items: center; padding: 0; text-decoration: none; background: none; border-radius: 99px; box-shadow: 0 3px 7px #2f3a1659; color: #45291a; font-size: 16px; font-weight: 700; white-space: nowrap; }
 #bia nav a::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: #fba94c padding-box; border: 5px solid #c65a2e; border-image: url(img/nut.webp) 56 80 fill / calc(var(--h) * .4375) calc(var(--h) * .625) stretch; }
-#bia nav a img { height: calc(var(--h) * .5); width: auto; max-width: calc(100% - var(--h) * .84); } #bia nav .chinh img { height: calc(var(--h) * .88); }
+#bia nav a img { height: calc(var(--h) * .72); width: auto; max-width: calc(100% - var(--h) * .84); } #bia nav .chinh img { height: calc(var(--h) * 1); }
 #bia nav .chinh { --h: 70px; grid-column: 1 / -1; font-size: 25px; }
 #bia nav a:active { transform: none; padding-top: 4px; box-shadow: 0 1px 3px #2f3a1659; } #bia nav a:active::before { border-image-source: url(img/nut-nhan.webp); }
 #bia nav a:focus-visible { outline: 2px solid #7a6250; outline-offset: 2px; }
@@ -64,7 +67,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .tiep h2 { font-size: 34px; color: var(--lam); } .tiep p { margin: 6px 0 14px; max-width: 34em; }
 .tiep > div { width: 100%; max-width: 420px; } .tiep p { text-wrap: balance; margin-inline: auto; }
 .tiep .dong { display: grid; grid-template-columns: 1fr 1fr; } .tiep .dong button { padding-inline: 8px; min-height: 52px; } #dang { grid-column: 1 / -1; }
-#chon { display: flex; align-items: center; justify-content: center; gap: 6px; } #chon svg { width: 20px; height: 20px; stroke-width: 2.6; }
+#chon { display: flex; align-items: center; justify-content: center; gap: 6px; } #chon svg:not(.chu) { width: 20px; height: 20px; stroke-width: 2.6; }
 .mini { display: block; width: 100%; height: auto; }
 .chang { border-top: 2px solid var(--ke); }
 .ds { margin-top: 36px; min-height: calc(var(--H) - 76px); }
@@ -114,7 +117,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #thay .khuyen { color: var(--mo); font-size: 15px; } #thay .may { margin-top: 10px; padding-top: 10px; border-top: 1.5px solid var(--ke); font-size: 15px; } #thay .may b { font-weight: 600; } #thay .canhbao { color: var(--san); font-weight: 600; }
 #thay .cho { opacity: .6; } 
 #chan { position: sticky; bottom: 0; background: var(--kem); padding-bottom: var(--b); } #chan:has(#nut:not([hidden])) { background: var(--lam); }
-#lua { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 10px; background: var(--kem); } #lua button { flex: 1 1 auto; padding-inline: 12px; }
+#lua { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 10px; background: var(--kem); } #lua button { flex: 1 1 auto; padding-inline: 10px; } #lua .chu { font-size: 21px; } #lua button:has(small) { order: -1; flex-basis: 100%; } #lua small { display: inline; margin: 0 0 0 10px; vertical-align: middle; }
 #nut { display: flex; background: var(--lam); color: var(--kem); padding: 0 4px; }
 .hang { flex: 1; min-height: 52px; display: grid; place-items: center; align-content: center; gap: 1px; font-size: 13px; font-weight: 600; } .hang:disabled { opacity: .4; cursor: default; }
 .do { display: block; width: 100%; height: 48px; margin-bottom: 8px; touch-action: manipulation; }

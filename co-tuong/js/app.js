@@ -59,11 +59,11 @@ function say(o) {
   btns = o.btn || []; const w = $('#thay');
   w.innerHTML = (o.top || '') + `<div class="${o.c || ''}"><h3>${esc(o.h)}</h3>${o.t ? `<p>${esc(o.t)}</p>` : ''}${o.best ? `<p>Nên đi <b>${esc(o.best.vi)}</b>${o.best.why ? ': ' + esc(o.best.why) : ''}.</p>` : ''}${o.extra || ''}${o.tip ? `<p class="khuyen">${esc(o.tip)}</p>` : ''}</div>` +
     (o.may ? `<div class="may"><b>Máy đi ${esc(o.may.vi)}</b>${o.may.why ? ': ' + esc(o.may.why) : ''}.${o.warn ? `<p class="canhbao">${esc(o.warn)}</p>` : ''}</div>` : '');
-  $('#lua').innerHTML = btns.map((b, i) => `<button class="${b[2] ? 'chinh' : 'phu'}" data-i="${i}">${esc(b[0])}</button>`).join(''); foot(); w.scrollTop = 0;
+  $('#lua').innerHTML = btns.map((b, i) => `<button class="${b[2] ? 'chinh' : 'phu'}" data-i="${i}">${nhan(b[0])}</button>`).join(''); foot(); w.scrollTop = 0;
 }
 const foot = () => { $('#lua').hidden = !btns.length; $('#nut').hidden = !tools.length || !!btns.length; }; // có nút trả lời thì cất hàng công cụ, nhường chỗ cho chữ
 $('#lua').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) btns[+b.dataset.i][1](); });
-function bar(l) { tools = l; $('#nut').innerHTML = l.map((t, i) => `<button class="hang" data-i="${i}"${t[2] ? '' : ' disabled'}>${IC[t[0]]}${esc(t[1])}</button>`).join(''); foot(); }
+function bar(l) { tools = l; $('#nut').innerHTML = l.map((t, i) => `<button class="hang" data-i="${i}"${t[2] ? '' : ' disabled'}>${IC[t[0]]}${chu(t[1])}</button>`).join(''); foot(); }
 $('#nut').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b && !(G && G.busy)) tools[+b.dataset.i][2](); });
 function enter(g) { // mở màn chơi với buổi g
   G = g; G.ms = G.ms || []; G.p = Brain.pos(G.fen, G.ms); board.flip = !!G.side; board.map.forEach(x => x.remove()); board.map.clear(); board.nums(S().set.so); board.show(); sync(); board.open(false);
@@ -170,7 +170,7 @@ async function openGo(m) {
 }
 function openEnd(may) {
   const g = G; if (g.pass === 1) { board.open(false); return say({ c: 'good', h: 'Xong lượt 1', t: 'Giờ tự đi lại từ đầu, không có mũi tên.', may, btn: [['Bắt đầu lượt 2', () => { g.pass = 2; g.ok = ''; rewind(0); openStep('Nhớ ý chính: ' + g.o.i); }, 1]] }); }
-  const on = () => playGame({ ms: g.ms.slice(), lv: S().lv, side: g.side, t: 'Đánh tiếp từ khai cuộc' }); finish(g, Math.max(1, 5 - g.miss), 5, g.miss ? `Thuộc biến này sau ${g.miss} lần vấp.` : 'Thuộc cả biến, không vấp nước nào.', 'Khai cuộc chỉ nhớ lâu khi đem ra đánh thật.', [['Đánh tiếp với máy từ thế này', on]]);
+  const on = () => playGame({ ms: g.ms.slice(), lv: S().lv, side: g.side, t: 'Đánh tiếp từ khai cuộc' }); finish(g, Math.max(1, 5 - g.miss), 5, g.miss ? `Thuộc biến này sau ${g.miss} lần vấp.` : 'Thuộc cả biến, không vấp nước nào.', 'Khai cuộc chỉ nhớ lâu khi đem ra đánh thật.', [['Đánh tiếp với máy', on]]);
 }
 
 // ---------- Đấu với máy, cờ tàn ----------
@@ -288,16 +288,16 @@ function truot(y) {
 for (const e of ['touchstart', 'wheel', 'hashchange']) addEventListener(e, () => cancelAnimationFrame(trId), { passive: true });
 function pageHoc() {
   const l = now(), st = D.STAGE[l.st], c = S().cur, n = LES.filter(x => S().done[x.id]).length;
-  $('#hoc').innerHTML = `<div class="tiep"><button class="xem" aria-label="Vào bài ${esc(l.t)}"></button><div><h2>${esc(l.t)}</h2><p>${esc(st.d)} ${esc(what(l))}.</p><div class="dong"><button class="chinh" id="vao">${n ? 'Luyện tiếp' : 'Bắt đầu luyện'}</button><button class="phu" id="chon">Chọn bài ${IC.xuong}</button>${c ? '<button class="phu" id="dang">Đánh nốt ván dở</button>' : ''}</div></div></div>
+  $('#hoc').innerHTML = `<div class="tiep"><button class="xem" aria-label="Vào bài ${esc(l.t)}"></button><div><h2>${esc(l.t)}</h2><p>${esc(st.d)} ${esc(what(l))}.</p><div class="dong"><button class="chinh" id="vao">${chu(n ? 'Luyện tiếp' : 'Bắt đầu luyện')}</button><button class="phu" id="chon">${chu('Chọn bài')} ${IC.xuong}</button>${c ? '<button class="phu" id="dang">' + chu('Đánh nốt ván dở') + '</button>' : ''}</div></div></div>
   <div class="ds"><div class="ds-dau"><h2 id="ds-ten" tabindex="-1">Chọn bài</h2><button class="tron" id="ve-dau" aria-label="Về đầu trang">${IC.len}</button></div><div class="lo">${D.STAGE.map((s, i) => { const ls = LES.filter(x => x.st === i), d = ls.filter(x => S().done[x.id]).length; return `<details class="chang${d === ls.length ? ' xong' : ''}"${i === l.st ? ' open' : ''}><summary>${disc(SIGN[i], !d && i !== l.st)}<div><h3>${esc(s.t)}</h3><p class="nho">${esc(s.d)}</p></div><b>${d === ls.length ? 'Xong' : d + '/' + ls.length}</b></summary><ul>${ls.map(x => `<li><button class="bai${S().done[x.id] ? ' x' : ''}${x.id === l.id ? ' moi' : ''}" data-l="${x.id}"><span><b>${esc(x.t)}</b><small>${esc(what(x))}${x.k === 'puz' && S().done[x.id] ? `, đúng ngay ${S().done[x.id].s}` : ''}</small></span><i>${IC.v}</i></button></li>`).join('')}</ul></details>`; }).join('')}</div></div>`;
   const [p, f] = preview(l); mini($('#hoc .xem'), p, f); $('#hoc .xem').onclick = $('#vao').onclick = () => start(l); if (c) $('#dang').onclick = () => playGame({ ...c });
   $('#hoc').onclick = e => { const b = e.target.closest('[data-l]'); if (b) start(les(b.dataset.l)); };
   $('#chon').onclick = () => { const m = $('#may'), d = $('.ds'); let y = 0; for (let e = d; e && e !== m; e = e.offsetParent) y += e.offsetTop; truot(y); $('#ds-ten').focus({ preventScroll: true }); }; $('#ve-dau').onclick = () => truot(0);
 }
 function pageDau() {
-  const s = S(); $('#dau').innerHTML = `${s.cur ? '<div class="muc"><h2>Ván đang dở</h2><button class="chinh" id="dau-tiep">Đánh tiếp</button></div>' : ''}
+  const s = S(); $('#dau').innerHTML = `${s.cur ? '<div class="muc"><h2>Ván đang dở</h2><button class="chinh" id="dau-tiep">' + chu('Đánh tiếp') + '</button></div>' : ''}
   <div class="muc"><h2>Chọn sức máy</h2><fieldset class="cap suc">${LEVEL.slice(1).map((t, i) => `<label><input type="radio" name="lv" id="lv${i + 1}" value="${i + 1}"${s.lv === i + 1 ? ' checked' : ''}>${mat(i + 1)}<i>${i + 1}</i>${esc(t)}</label>`).join('')}</fieldset></div>
-  <div class="muc"><h2>Cầm quân</h2><fieldset class="cap hai">${[['0', 'Đỏ, đi trước', 'K'], ['1', 'Đen, đi sau', 'k'], ['2', 'Bốc thăm', '']].map(a => `<label><input type="radio" name="ben" id="ben${a[0]}" value="${a[0]}"${String(s.side) === a[0] ? ' checked' : ''}>${disc(a[2])}${a[1]}</label>`).join('')}</fieldset><div class="dong"><button class="chinh" id="dau-moi">Bắt đầu ván mới</button></div></div>
+  <div class="muc"><h2>Cầm quân</h2><fieldset class="cap hai">${[['0', 'Đỏ, đi trước', 'K'], ['1', 'Đen, đi sau', 'k'], ['2', 'Bốc thăm', '']].map(a => `<label><input type="radio" name="ben" id="ben${a[0]}" value="${a[0]}"${String(s.side) === a[0] ? ' checked' : ''}>${disc(a[2])}${a[1]}</label>`).join('')}</fieldset><div class="dong"><button class="chinh" id="dau-moi">${chu('Bắt đầu ván mới')}</button></div></div>
   ${s.games.length ? `<div class="muc"><h2>Ván đã đánh</h2><ul class="van">${s.games.map((g, i) => { const e = Object.values(g.rv).filter(v => v.g > 3).length, d = new Date(g.t); return `<li><button data-g="${i}"><b class="${g.res > 0 ? 't' : g.res ? 'b' : ''}">${g.res > 0 ? 'Thắng' : g.res ? 'Thua' : 'Hòa'}</b>${mat(g.lv)}<span>Cấp ${+g.lv}: ${LEVEL[g.lv]}<br><small class="nho">${e ? e + ' sai lầm' : 'không sai lầm'}</small></span><small class="nho">${d.getDate()}/${d.getMonth() + 1}</small></button></li>`; }).join('')}</ul></div>` : ''}`;
   const get = n => +$(`#dau [name=${n}]:checked`).value; $('#dau').onchange = () => { s.lv = get('lv'); s.side = get('ben'); s.set.t = Date.now(); Store.save(); };
   $('#dau-moi').onclick = () => { const b = get('ben'); playGame({ lv: get('lv'), side: b === 2 ? Math.random() * 2 | 0 : b }); }; if (s.cur) $('#dau-tiep').onclick = () => playGame({ ...s.cur });
@@ -307,8 +307,8 @@ function due() { const t = Date.now(), s = S(); return [...s.err.filter(e => e.d
 function pageOn() {
   const s = S(), q = due(), k = {}; s.err.forEach(e => k[e.k] = (k[e.k] || 0) + (e.n || 1)); const ks = Object.keys(k).filter(x => KIND[x]).sort((a, b) => k[b] - k[a]).slice(0, 4), mx = k[ks[0]] || 1, cats = Object.keys(D.CAT), by = c => Object.keys(D.PUZ).filter(i => D.PUZ[i].c === c);
   const later = s.err.length + Object.values(s.puz).filter(x => x.r).length;
-  $('#on').innerHTML = `<div class="muc"><h2>${q.length ? `Có ${q.length} thế cần ôn` : 'Chưa có thế nào tới hạn ôn'}</h2><p>${q.length ? 'Gồm chỗ bạn đi sai khi đấu với máy và các thế từng giải vướng.' : later ? `${later} thế đang chờ tới ngày ôn lại.` : 'Khi bạn đi sai trong ván đấu hoặc giải vướng một thế, nó sẽ tự vào đây.'}</p>${q.length ? '<div class="dong"><button class="chinh" id="on-di">Ôn ngay</button></div>' : ''}</div>
-  ${ks.length ? `<div class="muc"><h2>Bạn hay mắc</h2><ul class="loi">${ks.map(x => `<li><b>${KIND[x][0]}, ${k[x]} lần</b><div class="v"><i style="width:${Math.round(100 * k[x] / mx)}%"></i></div><p class="nho">${KIND[x][1]}</p><button class="phu" data-l="${KIND[x][2]}">Luyện: ${esc(les(KIND[x][2]).t)}</button></li>`).join('')}</ul></div>` : ''}
+  $('#on').innerHTML = `<div class="muc"><h2>${q.length ? `Có ${q.length} thế cần ôn` : 'Chưa có thế nào tới hạn ôn'}</h2><p>${q.length ? 'Gồm chỗ bạn đi sai khi đấu với máy và các thế từng giải vướng.' : later ? `${later} thế đang chờ tới ngày ôn lại.` : 'Khi bạn đi sai trong ván đấu hoặc giải vướng một thế, nó sẽ tự vào đây.'}</p>${q.length ? '<div class="dong"><button class="chinh" id="on-di">' + chu('Ôn ngay') + '</button></div>' : ''}</div>
+  ${ks.length ? `<div class="muc"><h2>Bạn hay mắc</h2><ul class="loi">${ks.map(x => `<li><b>${KIND[x][0]}, ${k[x]} lần</b><div class="v"><i style="width:${Math.round(100 * k[x] / mx)}%"></i></div><p class="nho">${KIND[x][1]}</p><button class="phu" data-l="${KIND[x][2]}">${nhan('Luyện: ' + les(KIND[x][2]).t)}</button></li>`).join('')}</ul></div>` : ''}
   <div class="muc"><h2>Luyện theo thế</h2><div class="kho">${cats.map(c => { const a = by(c); return a.length ? `<button data-c="${c}">${esc(D.CAT[c].t)}<small>${a.filter(i => s.puz[i]).length}/${a.length} thế</small></button>` : ''; }).join('')}</div></div>`;
   if (q.length) $('#on-di').onclick = () => puzzles({ t: 'Ôn tập', items: q, quiet: true });
   $('#on').onclick = e => { const b = e.target.closest('[data-c],[data-l]'); if (!b) return; if (b.dataset.l) return start(les(b.dataset.l)); const c = b.dataset.c, a = by(c), un = a.filter(i => !s.puz[i]); puzzles({ t: D.CAT[c].t, items: (un.length ? un : a).slice(0, 12).map(id => ({ id, P: D.PUZ[id] })) }); };
@@ -322,7 +322,7 @@ function route() {
 }
 function boot(hot) {
   $('#chung').innerHTML = PIECE_DEFS; board.svg.querySelector('defs').remove(); Store.load(hot && hot.S); Store.on = () => { if (!G) PAGE[tab](); };
-  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; document.querySelectorAll('.the a').forEach(a => { a.innerHTML = `<span>${IC[a.dataset.i]}${a.textContent}</span>`; }); $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
+  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; $('#cai .chinh').innerHTML = chu('Xong'); document.querySelectorAll('.the a').forEach(a => { a.innerHTML = `<span>${IC[a.dataset.i]}${chu(a.textContent)}</span>`; }); $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
   const f = ['noi', 'dung', 'nhac', 'so', 'tieng']; $('#mo-cai').onclick = $('#mo-cai2').onclick = () => { f.forEach(k => $('#s-' + k).checked = S().set[k]); $('#cai').showModal(); }; f.forEach(k => $('#s-' + k).onchange = e => { S().set[k] = e.target.checked; S().set.t = Date.now(); Store.save(); });
   addEventListener('hashchange', route); route();
 }

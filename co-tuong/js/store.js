@@ -1,6 +1,6 @@
 // Tiến độ học: lưu trong máy; nếu trang chạy trên claude.ai thì đồng bộ thêm vào kho riêng của người xem.
 const KEY = 'co-tuong-v1';
-const blank = () => ({ done: {}, puz: {}, err: [], games: [], days: [], set: { nhac: true, dung: true, noi: true, so: true, tieng: true, t: 0 }, cur: null, lv: 2, side: 0 });
+const blank = () => ({ done: {}, puz: {}, err: [], games: [], days: [], set: { nhac: true, dung: true, noi: true, so: true, tieng: true, nen: true, t: 0 }, cur: null, lv: 2, side: 0 });
 const Store = {
   S: blank(), on: null, doc: null, ready: false, busy: false, again: false,
   load(hot) { try { const s = hot || JSON.parse(localStorage.getItem(KEY)); if (s && s.done) this.S = Object.assign(blank(), s, { set: Object.assign(blank().set, s.set) }); } catch (_) {} this.cloud(); },

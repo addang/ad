@@ -6,6 +6,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC = { lui: ic('<path d="M15 5l-7 7 7 7"/>'), lat: ic('<path d="M7 4v15M4 7l3-3 3 3M17 20V5M14 17l3 3 3-3"/>'), cai: ic('<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>'),
   goi: ic('<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-.8 1-.8 1.8h-5.4c0-.8-.2-1.3-.8-1.8z"/>'), lai: ic('<path d="M5 9h9a5 5 0 0 1 0 10H9M5 9l4-4M5 9l4 4"/>'), giai: ic('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>'), thua: ic('<path d="M6 21V4h11l-2.5 4L17 12H6"/>'),
+  nhac: ic('<path d="M9 18V5.5l11-2V16"/><ellipse cx="6.3" cy="18" rx="2.7" ry="2.3"/><ellipse cx="17.3" cy="16" rx="2.7" ry="2.3"/>'), cam: ic('<path d="M9 18V9M9 5.5l11-2V13"/><ellipse cx="6.3" cy="18" rx="2.7" ry="2.3"/><path d="M3.5 3.5l17 17"/>'),
   sach: ic('<path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13"/>'), kiem: ic('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'), on: ic('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3M3.5 3.8v4.5H8M12 7.5V12l3 2"/>'),
   xuong: ic('<path d="M5 9l7 7 7-7"/>'), len: ic('<path d="M5 15l7-7 7 7"/>'), ke: ic('<path d="M9 5l7 7-7 7"/>'), dau: ic('<path d="M18 5l-7 7 7 7M6 5v14"/>'), cuoi: ic('<path d="M6 5l7 7-7 7M18 5v14"/>'), v: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>') };
 const disc = (k, dim) => `<svg viewBox="-20 -20 43 45" aria-hidden="true"${dim ? ' style="opacity:.55"' : ''}>${pieceSVG(k)}</svg>`;
@@ -36,6 +37,18 @@ function tune(ac, k, t) {
     g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v * vol, s + .012); g.gain.exponentialRampToValueAtTime(.0005, s + len); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + len + .02);
   }
 }
+// ---------- Nhạc nền: một trình phát duy nhất cho cả app nên đổi màn hình không ngắt ----------
+const nen = new Audio(); nen.loop = true; nen.preload = 'auto'; nen.volume = .6; let nenCo = 0, nenHen = false; // nenCo: 0 chưa tải, 1 đang tải, 2 sẵn sàng
+function veNhac() { const on = !nen.paused; document.querySelectorAll('.nhac').forEach(b => { if (b.dataset.on === String(on)) return; b.dataset.on = on; b.innerHTML = on ? IC.nhac : IC.cam; b.setAttribute('aria-label', on ? 'Tắt nhạc nền' : 'Bật nhạc nền'); }); }
+async function taiNhac() { if (nenCo) return; nenCo = 1; try { const r = await fetch('nhac/nen.mp3'); if (!r.ok) throw 0; nen.src = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' })); nenCo = 2; if (nenHen) phatNhac(); } catch (_) { nenCo = 0; } }
+function phatNhac() { if (!S().set.nen || document.hidden) return; nenHen = true; if (nenCo < 2) return taiNhac(); if (nen.paused) { const p = nen.play(); p && p.catch(() => {}); } }
+nen.onplay = nen.onpause = veNhac;
+addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.nhac'); if (!b) return phatNhac(); // trình duyệt chỉ cho phát sau lần chạm đầu tiên
+  const on = nen.paused; S().set.nen = on; S().set.t = Date.now(); Store.save(); if (on) phatNhac(); else { nenHen = false; nen.pause(); }
+}, true);
+addEventListener('touchend', e => { if (!(e.target.closest && e.target.closest('.nhac'))) phatNhac(); }, { capture: true, passive: true }); // chạm bàn cờ cũng tính
+document.addEventListener('visibilitychange', () => { if (document.hidden) nen.pause(); else if (nenHen) phatNhac(); }); // cất app đi thì nhạc nghỉ
 function chime(k) { if (S().set.tieng && audio()) try { tune(AC, k, AC.currentTime + .09); } catch (_) {} } // chờ một nhịp cho dứt tiếng đặt quân
 
 // ---------- Màn chơi dùng chung ----------
@@ -177,7 +190,7 @@ function openEnd(may) {
 const LEVEL = ['', 'Cún con', 'Em bé', 'Nhóc tì', 'Thiếu niên', 'Đeng Híu', 'Lão luyện', 'Tiên ông', 'Đắc đạo'];
 function playGame(o) { // o: {lv, side, fen?, ms?, goal?, n?, l?, t?, i?}
   const g = { k: 'play', fen: X.START, ms: [], rv: {}, re: 0, ...o, go: playGo, busy: false }; enter(g);
-  head(g.t || `Máy cấp ${g.lv}: ${LEVEL[g.lv]}`, sub(g)); S().cur = null; const f = { h: g.goal === 'draw' ? 'Giữ cho được hòa' : g.goal ? 'Thắng thế này' : `Bạn cầm ${BEN[g.side]}`, t: g.i || (g.goal ? '' : g.l ? g.l.t + '. Đi tự nhiên, mỗi nước mình sẽ nhận xét.' : 'Đi tự nhiên, mỗi nước mình sẽ nhận xét.') };
+  head(g.t || `Cấp ${g.lv}: ${LEVEL[g.lv]}`, sub(g)); S().cur = null; const f = { h: g.goal === 'draw' ? 'Giữ cho được hòa' : g.goal ? 'Thắng thế này' : `Bạn cầm ${BEN[g.side]}`, t: g.i || (g.goal ? '' : g.l ? g.l.t + '. Đi tự nhiên, mỗi nước mình sẽ nhận xét.' : 'Đi tự nhiên, mỗi nước mình sẽ nhận xét.') };
   bar([['goi', 'Gợi ý', playHint], ['lai', 'Đi lại', takeBack], ['thua', g.goal ? 'Làm lại' : 'Xin thua', () => g.over ? home() : g.goal ? playGame({ ...o, ms: [] }) : say({ h: 'Xin thua ván này?', btn: [['Xin thua', () => over(g, -1, 'Bạn xin thua.'), 1], ['Đánh tiếp', () => { say({ h: 'Đánh tiếp' }); if (g.p.st === g.side) board.open(true); }]] })]]);
   say(f); if (g.p.st === g.side) { board.open(true); warm(g); } else botGo(g, f);
 }
@@ -289,10 +302,10 @@ for (const e of ['touchstart', 'wheel', 'hashchange']) addEventListener(e, () =>
 function pageHoc() {
   const l = now(), st = D.STAGE[l.st], c = S().cur, n = LES.filter(x => S().done[x.id]).length;
   $('#hoc').innerHTML = `<div class="tiep"><button class="xem" aria-label="Vào bài ${esc(l.t)}"></button><div><h2>${esc(l.t)}</h2><p>${esc(st.d)} ${esc(what(l))}.</p><div class="dong"><button class="chinh" id="vao">${chu(n ? 'Luyện tiếp' : 'Bắt đầu luyện')}</button><button class="phu" id="chon">${chu('Chọn bài')} ${IC.xuong}</button>${c ? '<button class="phu" id="dang">' + chu('Đánh nốt ván dở') + '</button>' : ''}</div></div></div>
-  <div class="ds"><div class="ds-dau"><h2 id="ds-ten" tabindex="-1">Chọn bài</h2><button class="tron" id="ve-dau" aria-label="Về đầu trang">${IC.len}</button></div><div class="lo">${D.STAGE.map((s, i) => { const ls = LES.filter(x => x.st === i), d = ls.filter(x => S().done[x.id]).length; return `<details class="chang${d === ls.length ? ' xong' : ''}"${i === l.st ? ' open' : ''}><summary>${disc(SIGN[i], !d && i !== l.st)}<div><h3>${esc(s.t)}</h3><p class="nho">${esc(s.d)}</p></div><b>${d === ls.length ? 'Xong' : d + '/' + ls.length}</b></summary><ul>${ls.map(x => `<li><button class="bai${S().done[x.id] ? ' x' : ''}${x.id === l.id ? ' moi' : ''}" data-l="${x.id}"><span><b>${esc(x.t)}</b><small>${esc(what(x))}${x.k === 'puz' && S().done[x.id] ? `, đúng ngay ${S().done[x.id].s}` : ''}</small></span><i>${IC.v}</i></button></li>`).join('')}</ul></details>`; }).join('')}</div></div>`;
+  <div class="ds"><div class="ds-dau"><h2 id="ds-ten" tabindex="-1">Chọn bài</h2><button class="tron nhac"></button><button class="tron" id="ve-dau" aria-label="Về đầu trang">${IC.len}</button></div><div class="lo">${D.STAGE.map((s, i) => { const ls = LES.filter(x => x.st === i), d = ls.filter(x => S().done[x.id]).length; return `<details class="chang${d === ls.length ? ' xong' : ''}"${i === l.st ? ' open' : ''}><summary>${disc(SIGN[i], !d && i !== l.st)}<div><h3>${esc(s.t)}</h3><p class="nho">${esc(s.d)}</p></div><b>${d === ls.length ? 'Xong' : d + '/' + ls.length}</b></summary><ul>${ls.map(x => `<li><button class="bai${S().done[x.id] ? ' x' : ''}${x.id === l.id ? ' moi' : ''}" data-l="${x.id}"><span><b>${esc(x.t)}</b><small>${esc(what(x))}${x.k === 'puz' && S().done[x.id] ? `, đúng ngay ${S().done[x.id].s}` : ''}</small></span><i>${IC.v}</i></button></li>`).join('')}</ul></details>`; }).join('')}</div></div>`;
   const [p, f] = preview(l); mini($('#hoc .xem'), p, f); $('#hoc .xem').onclick = $('#vao').onclick = () => start(l); if (c) $('#dang').onclick = () => playGame({ ...c });
   $('#hoc').onclick = e => { const b = e.target.closest('[data-l]'); if (b) start(les(b.dataset.l)); };
-  $('#chon').onclick = () => { const m = $('#may'), d = $('.ds'); let y = 0; for (let e = d; e && e !== m; e = e.offsetParent) y += e.offsetTop; truot(y); $('#ds-ten').focus({ preventScroll: true }); }; $('#ve-dau').onclick = () => truot(0);
+  $('#chon').onclick = () => { const m = $('#may'), d = $('.ds'); let y = 0; for (let e = d; e && e !== m; e = e.offsetParent) y += e.offsetTop; truot(y); $('#ds-ten').focus({ preventScroll: true }); }; $('#ve-dau').onclick = () => truot(0); veNhac();
 }
 function pageDau() {
   const s = S(); $('#dau').innerHTML = `${s.cur ? '<div class="muc"><h2>Ván đang dở</h2><button class="chinh" id="dau-tiep">' + chu('Đánh tiếp') + '</button></div>' : ''}
@@ -322,7 +335,7 @@ function route() {
 }
 function boot(hot) {
   $('#chung').innerHTML = PIECE_DEFS; board.svg.querySelector('defs').remove(); Store.load(hot && hot.S); Store.on = () => { if (!G) PAGE[tab](); };
-  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; $('#cai .chinh').innerHTML = chu('Xong'); document.querySelectorAll('.the a').forEach(a => { a.innerHTML = `<span>${IC[a.dataset.i]}${chu(a.textContent)}</span>`; }); $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
+  $('#lui').innerHTML = IC.lui; $('#lat').innerHTML = IC.lat; $('#mo-cai').innerHTML = $('#mo-cai2').innerHTML = IC.cai; $('#ve-bia').innerHTML = IC.lui; veNhac(); if (S().set.nen) setTimeout(taiNhac, 1200); $('#cai .chinh').innerHTML = chu('Xong'); document.querySelectorAll('.the a').forEach(a => { a.innerHTML = `<span>${IC[a.dataset.i]}${chu(a.textContent)}</span>`; }); $('#lui').onclick = home; $('#lat').onclick = () => { board.flip = !board.flip; sync(); };
   const f = ['noi', 'dung', 'nhac', 'so', 'tieng']; $('#mo-cai').onclick = $('#mo-cai2').onclick = () => { f.forEach(k => $('#s-' + k).checked = S().set[k]); $('#cai').showModal(); }; f.forEach(k => $('#s-' + k).onchange = e => { S().set[k] = e.target.checked; S().set.t = Date.now(); Store.save(); });
   addEventListener('hashchange', route); route();
 }
